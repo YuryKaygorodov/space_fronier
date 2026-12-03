@@ -1,0 +1,2306 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FRONTIER-2D // Симулятор звёздной системы</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/fontsource/css/jetbrains-mono@latest/cyrillic-400-normal.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/fontsource/css/jetbrains-mono@latest/cyrillic-700-normal.css">
+<style>
+:root{--bp-h:168px;--acc:#7fd4ff;--acc2:#3fa9e0;--warn:#ffb454;--bad:#ff5f5f;--ok:#7fe08a;--line:#1c4b73;--bgp:rgba(3,11,22,.9);}
+*{margin:0;padding:0;box-sizing:border-box;user-select:none;-webkit-user-select:none}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;color:#bfe8ff;font-family:'JetBrains Mono',Consolas,monospace;font-size:12px}
+#game{position:fixed;inset:0;display:block;cursor:crosshair}
+#hud{position:fixed;inset:0;pointer-events:none}
+.hidden{display:none!important}
+/* ---------- верхняя панель ---------- */
+#topbar{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.tbox{background:var(--bgp);border:1px solid var(--line);padding:6px 10px;pointer-events:auto;line-height:1.5}
+#sysname{font-weight:700;color:var(--acc);font-size:14px;letter-spacing:1px}
+#sysmeta{opacity:.75}
+#wanted{color:var(--bad);font-weight:700}
+#timebox{text-align:right}
+#tscale{font-weight:700;color:var(--acc)}
+#tscale.limited{color:var(--warn)}
+#datestr{opacity:.75}
+/* ---------- тосты ---------- */
+#toasts{position:absolute;top:64px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;max-width:560px}
+.toast{background:rgba(4,16,30,.94);border:1px solid var(--acc2);padding:7px 14px;pointer-events:auto;cursor:pointer;box-shadow:0 0 14px rgba(63,169,224,.25);animation:tin .25s ease-out;white-space:pre-line;text-align:center}
+.toast.warn{border-color:var(--warn);color:var(--warn)}
+.toast.bad{border-color:var(--bad);color:var(--bad)}
+.toast.ok{border-color:var(--ok);color:var(--ok)}
+@keyframes tin{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+/* ---------- тултип ---------- */
+#tooltip{position:absolute;background:rgba(2,10,20,.94);border:1px solid var(--acc2);padding:6px 9px;font-size:11px;pointer-events:none;z-index:30;max-width:260px;line-height:1.5}
+#tooltip b{color:var(--acc)}
+/* ---------- контекстное меню ---------- */
+#ctxmenu{position:absolute;background:rgba(3,13,26,.96);border:1px solid var(--acc2);z-index:40;pointer-events:auto;min-width:170px;box-shadow:0 4px 18px rgba(0,0,0,.6)}
+#ctxmenu div{padding:6px 12px;cursor:pointer}
+#ctxmenu div:hover{background:#0d3350;color:#fff}
+#ctxmenu .hd{color:var(--acc);font-weight:700;cursor:default;border-bottom:1px solid var(--line)}
+#ctxmenu .hd:hover{background:none;color:var(--acc)}
+/* ---------- выдвижная панель ---------- */
+#drawer{position:absolute;left:10px;right:10px;bottom:calc(var(--bp-h) + 10px);max-height:46vh;background:rgba(2,12,24,.95);border:1px solid var(--acc2);pointer-events:auto;display:flex;flex-direction:column;box-shadow:0 0 24px rgba(0,0,0,.7)}
+#drawer-head{display:flex;justify-content:space-between;align-items:center;padding:6px 12px;border-bottom:1px solid var(--line);color:var(--acc);font-weight:700;letter-spacing:1px}
+#drawer-close{cursor:pointer;color:var(--acc);font-weight:700;padding:0 4px}
+#drawer-close:hover{color:#fff}
+#drawer-body{padding:10px 12px;overflow-y:auto;line-height:1.55}
+#drawer-body::-webkit-scrollbar{width:8px}
+#drawer-body::-webkit-scrollbar-thumb{background:var(--line)}
+#drawer-body::-webkit-scrollbar-track{background:rgba(0,20,40,.4)}
+.row{display:flex;align-items:center;gap:8px;padding:3px 0;border-bottom:1px dotted rgba(28,75,115,.4)}
+.row .sp{flex:1}
+.tag{display:inline-block;padding:0 6px;border:1px solid;font-size:10px}
+.leg{color:var(--ok);border-color:var(--ok)}
+.ill{color:var(--bad);border-color:var(--bad)}
+.sec-h{color:var(--acc);font-weight:700;margin:10px 0 4px;letter-spacing:1px}
+.hint{opacity:.6;font-size:11px}
+/* ---------- кнопки ---------- */
+button{background:#072033;color:#9fd8ff;border:1px solid #2b6288;padding:4px 10px;cursor:pointer;font-family:inherit;font-size:11px;transition:background .12s}
+button:hover:not(:disabled){background:#0d3350;color:#fff}
+button:disabled{opacity:.35;cursor:default}
+button.on{background:#0d4a6e;color:#fff;border-color:var(--acc);box-shadow:0 0 8px rgba(127,212,255,.3) inset}
+button.danger{border-color:#8a3540;color:#ff9f9f}
+button.danger:hover:not(:disabled){background:#4a151c}
+/* ---------- нижняя панель ---------- */
+#bottom-panel{position:absolute;left:0;right:0;bottom:0;height:var(--bp-h);background:var(--bgp);border-top:1px solid var(--line);display:grid;grid-template-columns:290px 1fr 330px;gap:8px;padding:8px 10px;pointer-events:auto;backdrop-filter:blur(3px)}
+.bp-sec{border:1px solid rgba(80,160,220,.22);background:rgba(0,20,40,.35);padding:7px 9px;overflow:hidden;position:relative}
+.bp-title{font-size:10px;color:var(--acc);letter-spacing:2px;opacity:.8;margin-bottom:4px}
+.stat{display:flex;align-items:center;gap:6px;margin:2px 0;font-size:11px}
+.stat .lbl{width:52px;opacity:.7}
+.stat .val{width:74px;text-align:right;font-weight:700}
+.bar{flex:1;height:8px;background:#04121f;border:1px solid #12395c;position:relative;overflow:hidden}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#1f6f9e,var(--acc));transition:width .15s}
+.bar i.sh{background:linear-gradient(90deg,#2a7fb0,#8fd8ff)}
+.bar i.fu{background:linear-gradient(90deg,#8a6a1f,var(--warn))}
+.bar i.bad{background:linear-gradient(90deg,#8a2a2a,var(--bad))}
+#tabs{display:flex;flex-wrap:wrap;gap:5px}
+#tabs button{flex:1 1 30%;min-width:86px;padding:6px 4px}
+#tabs button kbd{opacity:.5;font-size:9px}
+#apline{margin-top:6px;font-size:11px;color:var(--warn);min-height:15px}
+#dockline{font-size:11px;color:var(--ok);min-height:15px}
+#tname{font-weight:700;color:var(--acc);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tinfo{font-size:11px;opacity:.85;margin:2px 0}
+#tactions{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+#tactions button{padding:3px 8px;font-size:10px}
+#bp-collapse{position:absolute;top:-1px;right:10px;transform:translateY(-100%);border-bottom:none;height:20px;line-height:1;z-index:5}
+#mini-status{display:none;position:absolute;inset:0;align-items:center;gap:16px;padding:0 14px;font-size:11px;font-weight:700}
+body.collapsed{--bp-h:34px}
+body.collapsed .bp-sec>.bp-title,body.collapsed .bp-sec>*:not(#mini-status){display:none!important}
+body.collapsed #mini-status{display:flex!important}
+/* ---------- справка ---------- */
+#help{position:absolute;inset:5% ;background:rgba(2,12,24,.97);border:1px solid var(--acc);pointer-events:auto;padding:18px 24px;overflow-y:auto;z-index:50;column-count:2;column-gap:40px;line-height:1.7}
+#help h2{color:var(--acc);margin-bottom:10px;column-span:all}
+#help h3{color:var(--acc2);margin:8px 0 2px}
+#help kbd{background:#0d3350;border:1px solid var(--acc2);padding:0 5px;color:#fff;font-family:inherit}
+#help .closehelp{position:sticky;top:0;float:right}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+  <div id="topbar">
+    <div class="tbox">
+      <div id="sysname">—</div>
+      <div id="sysmeta">—</div>
+      <div id="wanted"></div>
+    </div>
+    <div class="tbox" id="timebox">
+      <div>ВРЕМЯ <span id="tscale">×1</span> <span class="hint">[ , ] [ . ]</span></div>
+      <div id="datestr">—</div>
+      <div id="fps" class="hint"></div>
+    </div>
+  </div>
+  <div id="toasts"></div>
+  <div id="tooltip" class="hidden"></div>
+  <div id="ctxmenu" class="hidden"></div>
+  <div id="drawer" class="hidden">
+    <div id="drawer-head"><span id="drawer-title">СИСТЕМА</span><span id="drawer-close">✕ ЗАКРЫТЬ [ESC]</span></div>
+    <div id="drawer-body"></div>
+  </div>
+  <div id="help" class="hidden"></div>
+  <div id="bottom-panel">
+    <button id="bp-collapse">▾</button>
+    <div class="bp-sec">
+      <div class="bp-title">СОСТОЯНИЕ КОРАБЛЯ</div>
+      <div class="stat"><span class="lbl">КОРПУС</span><div class="bar"><i id="hullBar"></i></div><span class="val" id="hullTxt">100%</span></div>
+      <div class="stat"><span class="lbl">ЩИТ</span><div class="bar"><i id="shieldBar" class="sh"></i></div><span class="val" id="shieldTxt">100%</span></div>
+      <div class="stat"><span class="lbl">ТОПЛИВО</span><div class="bar"><i id="fuelBar" class="fu"></i></div><span class="val" id="fuelTxt">100%</span></div>
+      <div class="stat"><span class="lbl">СКОРОСТЬ</span><span class="val" id="speedTxt" style="width:auto">0 м/с</span><span class="sp"></span><span class="lbl" style="width:auto">ТЯГА</span><span class="val" id="thrTxt" style="width:44px">0%</span></div>
+      <div class="stat"><span class="lbl">ТРЮМ</span><span class="val" id="cargoTxt" style="width:auto">0/20 т</span><span class="sp"></span><span class="lbl" style="width:auto">КРЕДИТЫ</span><span class="val" id="credTxt" style="width:auto;color:var(--warn)">0</span></div>
+      <div id="mini-status"><span>КОРП <b id="mHull">100%</b></span><span>ЩИТ <b id="mShield">100%</b></span><span>ТОПЛ <b id="mFuel">100%</b></span><span><b id="mCred">0</b> кр</span><span id="mTime">×1</span></div>
+    </div>
+    <div class="bp-sec">
+      <div class="bp-title">СИСТЕМЫ КОРАБЛЯ <span class="hint">[1-7]</span></div>
+      <div id="tabs">
+        <button data-tab="ship">1 КОРАБЛЬ</button>
+        <button data-tab="nav">2 НАВИГАЦИЯ</button>
+        <button data-tab="weapons">3 ОРУЖИЕ</button>
+        <button data-tab="cargo">4 ТРЮМ</button>
+        <button data-tab="trade">5 ТОРГОВЛЯ</button>
+        <button data-tab="comms">6 СВЯЗЬ</button>
+        <button data-tab="system">7 СИСТЕМА</button>
+      </div>
+      <div id="apline"></div>
+      <div id="dockline"></div>
+    </div>
+    <div class="bp-sec">
+      <div class="bp-title">ЦЕЛЬ / КОНТЕКСТ</div>
+      <div id="tname">— не выбрана —</div>
+      <div id="tinfo"></div>
+      <div id="tactions">
+        <button id="bFly">ЛЕТЕТЬ</button>
+        <button id="bOrbit">ОРБИТА</button>
+        <button id="bDock">СТЫКОВКА [Y]</button>
+        <button id="bUndock" class="hidden">ОТСТЫКОВКА</button>
+        <button id="bAttack" class="danger">АТАКА</button>
+        <button id="bHail">ВЫЗОВ [H]</button>
+        <button id="bScan">СКАН</button>
+        <button id="bInfo">ИНФО</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+'use strict';
+/* ================= УТИЛИТЫ ================= */
+const TAU=Math.PI*2, AU=1.5e8, SUN_GM=1.32712e11, SUN_R=696000;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t;
+const el=id=>document.getElementById(id);
+function fmt(n,d=0){return n.toLocaleString('ru-RU',{maximumFractionDigits:d});}
+function fmtDist(km){if(!isFinite(km))return'—';const a=Math.abs(km);
+ if(a<1)return (a*1000).toFixed(a<0.1?1:0)+' м';
+ if(a<1e5)return fmt(km,a<100?1:0)+' км';
+ return (km/AU).toFixed(2)+' а.е.';}
+function fmtSpeed(kms){const a=Math.abs(kms);return a<1?(a*1000).toFixed(0)+' м/с':a.toFixed(2)+' км/с';}
+function fmtTime(s){s=Math.max(0,s|0);const d=s/86400|0,h=(s%86400)/3600|0,m=(s%3600)/60|0;return (d?d+'д ':'')+h+'ч '+m+'м';}
+function angDiff(a,b){let d=(b-a)%TAU;if(d>Math.PI)d-=TAU;if(d<-Math.PI)d+=TAU;return d;}
+function niceNum(x){const p=Math.pow(10,Math.floor(Math.log10(x)));const m=x/p;return (m<1.5?1:m<3.5?2:m<7.5?5:10)*p;}
+/* ================= RNG / ШУМ ================= */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function hashStr(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+function hash2(x,y,seed){let h=seed|0;h=Math.imul(h^(x|0),374761393);h=Math.imul(h^(y|0),668265263);h^=h>>>13;h=Math.imul(h,1274126177);h^=h>>>16;return h>>>0;}
+function makeNoise2D(seed){
+ const rand=mulberry32(seed),p=new Uint8Array(256);
+ for(let i=0;i<256;i++)p[i]=i;
+ for(let i=255;i>0;i--){const j=(rand()*(i+1))|0,t=p[i];p[i]=p[j];p[j]=t;}
+ const perm=new Uint8Array(512);for(let i=0;i<512;i++)perm[i]=p[i&255];
+ const grad=[[1,1],[-1,1],[1,-1],[-1,-1],[1,0],[-1,0],[1,0],[-1,0],[0,1],[0,-1],[0,1],[0,-1]];
+ const F2=0.5*(Math.sqrt(3)-1),G2=(3-Math.sqrt(3))/6;
+ return function(xin,yin){
+  let n0=0,n1=0,n2=0;const s=(xin+yin)*F2,i=Math.floor(xin+s),j=Math.floor(yin+s),t=(i+j)*G2;
+  const x0=xin-(i-t),y0=yin-(j-t);let i1,j1;if(x0>y0){i1=1;j1=0;}else{i1=0;j1=1;}
+  const x1=x0-i1+G2,y1=y0-j1+G2,x2=x0-1+2*G2,y2=y0-1+2*G2,ii=i&255,jj=j&255;
+  let t0=0.5-x0*x0-y0*y0;if(t0>=0){const g=grad[perm[ii+perm[jj]]%12];t0*=t0;n0=t0*t0*(g[0]*x0+g[1]*y0);}
+  let t1=0.5-x1*x1-y1*y1;if(t1>=0){const g=grad[perm[ii+i1+perm[jj+j1]]%12];t1*=t1;n1=t1*t1*(g[0]*x1+g[1]*y1);}
+  let t2=0.5-x2*x2-y2*y2;if(t2>=0){const g=grad[perm[ii+1+perm[jj+1]]%12];t2*=t2;n2=t2*t2*(g[0]*x2+g[1]*y2);}
+  return 70*(n0+n1+n2);
+ };
+}
+/* ================= АУДИО ================= */
+const Snd={ctx:null,master:null,eo:null,eg:null,muted:false,
+ init(){if(this.ctx)return;try{
+  this.ctx=new (window.AudioContext||window.webkitAudioContext)();
+  this.master=this.ctx.createGain();this.master.gain.value=this.muted?0:0.5;this.master.connect(this.ctx.destination);
+  this.eo=this.ctx.createOscillator();this.eo.type='sawtooth';this.eo.frequency.value=32;
+  const f=this.ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=240;
+  this.eg=this.ctx.createGain();this.eg.gain.value=0;
+  this.eo.connect(f);f.connect(this.eg);this.eg.connect(this.master);this.eo.start();
+ }catch(e){}},
+ engine(thr){if(!this.ctx)return;const t=this.ctx.currentTime;
+  this.eo.frequency.setTargetAtTime(28+thr*95,t,0.06);this.eg.gain.setTargetAtTime(thr*0.11,t,0.06);},
+ tone(f,d,type='square',v=0.12,slide=0){if(!this.ctx)return;const t=this.ctx.currentTime,o=this.ctx.createOscillator(),g=this.ctx.createGain();
+  o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,f+slide),t+d);
+  g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(0.001,t+d);
+  o.connect(g);g.connect(this.master);o.start(t);o.stop(t+d+0.02);},
+ click(){this.tone(1400,0.04,'square',0.06);},
+ beep(){this.tone(880,0.09,'sine',0.1);this.tone(1320,0.09,'sine',0.07);},
+ laser(){this.tone(1300,0.14,'square',0.09,-1100);},
+ missile(){this.tone(300,0.4,'sawtooth',0.08,200);},
+ alarm(){this.tone(600,0.15,'square',0.1);setTimeout(()=>this.tone(450,0.15,'square',0.1),180);},
+ dock(){this.tone(520,0.12,'sine',0.12);setTimeout(()=>this.tone(780,0.2,'sine',0.12),140);},
+ explosion(big=1){if(!this.ctx)return;const t=this.ctx.currentTime,dur=0.4+big*0.5;
+  const buf=this.ctx.createBuffer(1,(this.ctx.sampleRate*dur)|0,this.ctx.sampleRate),dta=buf.getChannelData(0);
+  for(let i=0;i<dta.length;i++)dta[i]=(Math.random()*2-1)*Math.pow(1-i/dta.length,1.8);
+  const src=this.ctx.createBufferSource();src.buffer=buf;
+  const f=this.ctx.createBiquadFilter();f.type='lowpass';f.frequency.setValueAtTime(1000,t);f.frequency.exponentialRampToValueAtTime(70,t+dur);
+  const g=this.ctx.createGain();g.gain.setValueAtTime(0.45*Math.min(1.5,big),t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  src.connect(f);f.connect(g);g.connect(this.master);src.start(t);}
+};
+/* ================= ДАННЫЕ ================= */
+const GOODS=[
+ {id:'food',n:'Продовольствие',base:14,mass:1,legal:s=>true},
+ {id:'hydrogen',n:'Водород (топливо)',base:9,mass:1,legal:s=>true},
+ {id:'minerals',n:'Минералы',base:26,mass:1,legal:s=>true},
+ {id:'metals',n:'Металлы',base:52,mass:1,legal:s=>true},
+ {id:'machinery',n:'Машины',base:98,mass:1.5,legal:s=>true},
+ {id:'electronics',n:'Электроника',base:185,mass:0.5,legal:s=>true},
+ {id:'medicine',n:'Медикаменты',base:240,mass:0.5,legal:s=>true},
+ {id:'luxuries',n:'Предметы роскоши',base:330,mass:0.5,legal:s=>true},
+ {id:'weapons',n:'Оружие',base:270,mass:1,legal:s=>s.security<0.55},
+ {id:'narcotics',n:'Наркотики',base:440,mass:0.5,legal:s=>s.security<0.25},
+];
+const GOODB={};GOODS.forEach(g=>GOODB[g.id]=g);
+const ECON={
+ agri:{n:'Аграрная',food:.6,hydrogen:.9,minerals:.8,metals:1.1,machinery:1.2,electronics:1.3,medicine:1.1,luxuries:1.2,weapons:1,narcotics:1.1},
+ indus:{n:'Индустриальная',food:1.3,hydrogen:1,minerals:1.2,metals:.7,machinery:.6,electronics:.9,medicine:1,luxuries:1,weapons:.9,narcotics:1},
+ mining:{n:'Добывающая',food:1.4,hydrogen:.8,minerals:.5,metals:.6,machinery:1.1,electronics:1.2,medicine:1.2,luxuries:1.1,weapons:1,narcotics:1.2},
+ tech:{n:'Высокотехнологичная',food:1.2,hydrogen:1.1,minerals:1.3,metals:1.2,machinery:1,electronics:.5,medicine:.7,luxuries:.9,weapons:.8,narcotics:1},
+ tourist:{n:'Туристическая',food:.8,hydrogen:1,minerals:1.1,metals:1.1,machinery:1.1,electronics:1,luxuries:.5,medicine:.9,weapons:1.1,narcotics:1.3},
+ mixed:{n:'Смешанная',food:1,hydrogen:1,minerals:1,metals:1,machinery:1,electronics:1,medicine:1,luxuries:1,weapons:1,narcotics:1},
+};
+const GOVS={democracy:{n:'Демократия',sec:[0.7,0.95]},corp:{n:'Корпоративная',sec:[0.65,0.9]},feudal:{n:'Феодальная',sec:[0.35,0.6]},dictator:{n:'Диктатура',sec:[0.4,0.65]},anarchy:{n:'Анархия',sec:[0.05,0.25]}};
+const STAR_TYPES=[
+ {cls:'M',color:'#ff7a59',temp:3200,w:0.32,m:[0.25,0.55]},
+ {cls:'K',color:'#ffb066',temp:4600,w:0.2,m:[0.55,0.85]},
+ {cls:'G',color:'#ffd75e',temp:5700,w:0.2,m:[0.85,1.15]},
+ {cls:'F',color:'#fff2c9',temp:6900,w:0.13,m:[1.15,1.5]},
+ {cls:'A',color:'#ffffff',temp:8600,w:0.09,m:[1.5,2.2]},
+ {cls:'B',color:'#9db8ff',temp:15000,w:0.06,m:[2.2,4]},
+];
+const PIRATE_NAMES=['Кровавый Клык','Вихрь','Гиена','Жало','Затмение','Шакал','Кобра','Фантом','Коршун','Бритва'];
+const HAILS={
+ trader:['Доброго пути, капитан.','Цены на главной станции отличные.','Осторожнее в поясе астероидов.','Везу руду, не мешайте.'],
+ police:['Вы в патрулируемом пространстве.','Сохраняйте курс и скорость.','Идёт плановое сканирование.'],
+ pirate:['Груз или обшивка, приятель!','Далеко не уйдёшь...','Хе-хе. Свежее мясо.'],
+ station:['Стыковка доступна, сбор 5 кр.','Добро пожаловать!','Рынок открыт круглосуточно.'],
+};
+/* ================= ГЕНЕРАЦИЯ ================= */
+const SYL1=['Тау','Ке','Аль','Бе','Га','Дель','Эп','Зе','Эта','Йо','Лям','Мю','Ню','Кси','Оми','Пи','Ро','Сиг','Уп','Фи','Хи','Пси','Оме','Ве','Гама','Эр'];
+const SYL2=['ри','ла','но','ва','се','та','ка','ди','он','ум','ия','ея','ос','ус','ей','ур'];
+function genName(r){return SYL1[(r()*SYL1.length)|0]+SYL2[(r()*SYL2.length)|0]+(r()<0.4?SYL2[(r()*SYL2.length)|0]:'');}
+function genStationName(r,sysName){return r()<0.5?sysName+' Орбитальная':'Станция '+genName(r)+'-'+((r()*90+10)|0);}
+function eqTemp(tStar,rStar,d){return tStar*Math.sqrt(rStar/(2*d));}
+function generateSystem(id,galaxySeed){
+ const seed=hash2(hashStr(id),0x9e3779b9,galaxySeed);
+ const r=mulberry32(seed);
+ let roll=r(),stT=STAR_TYPES[2];{let acc=0;for(const s of STAR_TYPES){acc+=s.w;if(roll<acc){stT=s;break;}}}
+ const mass=lerp(stT.m[0],stT.m[1],r());
+ const star={id:id+':star',kind:'star',name:genName(r)+' '+stT.cls,type:'star',cls:stT.cls,color:stT.color,temp:stT.temp,
+  mass:mass*1.989e30,gm:SUN_GM*mass,radius:SUN_R*Math.pow(mass,0.85)*(0.9+r()*0.2),x:0,y:0,vx:0,vy:0};
+ const name=genName(r)+(r()<0.5?' '+genName(r):'');
+ const govRoll=r();let gov='mixed';
+ if(govRoll<0.3)gov='democracy';else if(govRoll<0.5)gov='corp';else if(govRoll<0.7)gov='feudal';else if(govRoll<0.85)gov='dictator';else gov='anarchy';
+ const security=lerp(GOVS[gov].sec[0],GOVS[gov].sec[1],r());
+ const planets=[];let orbit=lerp(0.25,0.5,r())*AU;const np=3+((r()*5)|0);
+ for(let i=0;i<np&&orbit<13*AU;i++){
+  const isGas=r()<(orbit>2*AU?0.34:0.12);
+  const pr=isGas?lerp(25000,62000,r()):lerp(2600,13000,r());
+  const dens=isGas?lerp(0.8,1.8,r())*1e12:lerp(3,6.5,r())*1e12;
+  const pm=dens*4.18879*pr*pr*pr;
+  const temp=eqTemp(star.temp,star.radius,orbit)*(isGas?1:lerp(0.9,1.15,r()));
+  let ptype;
+  if(isGas)ptype=r()<0.5?'gas_warm':'gas_cold';
+  else if(temp>420)ptype='hot';else if(temp>260)ptype='rocky';else if(temp>160)ptype=(r()<0.55?'terran':'rocky');else if(temp>85)ptype='ice';else ptype='frozen';
+  const atm=ptype==='terran'?'N₂+O₂':ptype==='hot'?'CO₂ (плотная)':ptype==='gas_warm'||ptype==='gas_cold'?'H₂+He':ptype==='ice'?'CH₄ (разреженная)':(r()<0.35?'CO₂ (тонкая)':'нет');
+  planets.push({id:id+':p'+i,kind:'planet',name:name+' '+(i+1),type:ptype,radius:pr,mass:pm,gm:6.674e-20*pm,
+   orbit,phase:r()*TAU,w:Math.sqrt(star.gm/(orbit*orbit*orbit)),temp,g:6.674e-20*pm/(pr*pr)*1000,
+   atm,rings:r()<(isGas?0.35:0.06),ringTilt:lerp(0.2,0.5,r()),seedOff:r()*100,
+   palette:pickPalette(ptype,r),x:0,y:0,vx:0,vy:0});
+  orbit*=lerp(1.55,2.5,r());
+ }
+ const belts=[];const nb=1+((r()*2)|0);
+ for(let i=0;i<nb;i++){
+  const br=lerp(1.1,9,r())*AU;
+  belts.push({id:id+':b'+i,r0:br,spread:lerp(0.08,0.3,r())*AU,count:180+((r()*220)|0),seed:hash2(i,77,seed),
+   w:Math.sqrt(star.gm/(br*br*br)),points:[]});
+ }
+  for(const b of belts){const rr=mulberry32(hash2(b.seed,1,seed));
+   for(let k=0;k<Math.min(b.count,400);k++){
+    const rad=b.r0+(rr()*2-1)*b.spread;
+    b.points.push({r:rad,a:rr()*TAU,w:Math.sqrt(star.gm/(rad*rad*rad)),s:0.5+rr()*1.5,sh:rr()});
+   }
+   // предгенерация параметров астероидов
+   b.asteroids=[];const ar=mulberry32(b.seed);
+   for(let k=0;k<Math.min(b.count,400);k++){
+    const r=b.r0+(ar()*2-1)*b.spread;
+    const a0=ar()*TAU;
+    const sz=0.008+0.22*Math.pow(ar(),2.2);
+    const cr=ar();
+    const comp=cr<0.4?'iron':cr<0.75?'silicate':cr<0.9?'carbon':cr<0.95?'gold':'ice';
+    const rs=(ar()-0.5)*0.6;
+    const sp=ar()*100;
+    const wm=b.w*(0.9+(r-b.r0)/b.spread*0.05);
+    b.asteroids.push({r,a:a0,size:sz,comp,rotSpd:rs,seedPt:sp,wm});
+   }
+  }
+ const stations=[];const ns=2+((r()*3)|0);
+ const econKeys=Object.keys(ECON);
+ for(let i=0;i<ns;i++){
+  const econ=econKeys[(r()*econKeys.length)|0];
+  let parent=null,or,ang=r()*TAU;
+  if(r()<0.6&&planets.length){parent=planets[(r()*planets.length)|0];or=parent.radius*lerp(2.2,3.6,r());}
+  else or=lerp(0.35,5,r())*AU;
+  const w=parent?Math.sqrt(parent.gm/(or*or*or)):Math.sqrt(star.gm/(or*or*or));
+  const market={};
+  for(const g of GOODS)market[g.id]={mod:clamp(ECON[econ][g.id]*lerp(0.85,1.2,r()),0.45,2.1)};
+  stations.push({id:id+':s'+i,kind:'station',name:genStationName(r,name),type:'station',econ,econName:ECON[econ].n,gov,govName:GOVS[gov].n,
+   parent,orbit:or,phase:ang,w,radius:lerp(0.55,1.15,r()),seed:hash2(i,999,seed),market,
+   population:Math.pow(10,lerp(4.5,9,r())),dockFee:5,x:0,y:0,vx:0,vy:0,rot:0});
+ }
+ const outermost=planets.length?planets[planets.length-1].orbit:3*AU;
+ const sys={id,seed,name,star,planets,belts,stations,gov,govName:GOVS[gov].n,security,
+  population:Math.pow(10,lerp(5,9.5,r())),radius:Math.max(outermost*1.25,belts.length?belts[belts.length-1].r0+belts[belts.length-1].spread:AU)*1.15};
+ sys.mainStation=stations[0];
+ return sys;
+}
+function pickPalette(t,r){
+ const P={hot:[['#5c2418','#8a4a2f','#c96b3a'],['#ff8c42']],rocky:[['#6e6353','#9a8a76','#b5a48c'],['#57503f']],
+  terran:[['#1e4f8a','#2a6bb0','#3f7a3f','#7a6b3f'],['#ffffff']],ice:[['#9dbcd4','#cfe4f2','#eef7fc'],['#7a9ab5']],
+  frozen:[['#b8c8d8','#8aa0b8','#dce8f2'],['#6a8098']],gas_warm:[['#c9a06b','#a67c52','#e0c290','#8a6a4a','#d8b87e'],['#f0d8a8']],
+  gas_cold:[['#7aa7c9','#5b87a8','#a8c8de','#4a7090','#90b8d0'],['#c8e0f0']]};
+ return P[t]||P.rocky;
+}
+function getNeighbors(sysId,galaxySeed,parentId,parentDist){
+ const r=mulberry32(hash2(hashStr(sysId),0x51ab3,galaxySeed));
+ const n=[];const cnt=3+((r()*3)|0);
+ if(parentId)n.push({id:parentId,dist:parentDist});
+ while(n.length<cnt){
+  const nid=sysId+'>'+genName(r).toLowerCase()+((r()*90+10)|0);
+  if(!n.find(x=>x.id===nid))n.push({id:nid,dist:lerp(1.5,13,r())});
+ }
+ return n;
+}
+/* ================= СОСТОЯНИЕ ИГРЫ ================= */
+const canvas=el('game'),ctx=canvas.getContext('2d');
+let W=innerWidth,H=innerHeight,dpr=1;
+const camera={x:0,y:0,scale:2e-7,minScale:1e-10,maxScale:1e4,
+ s2w(sx,sy){return{x:(sx-W/2)/this.scale+this.x,y:(sy-H/2)/this.scale+this.y};},
+ w2s(wx,wy){return{x:(wx-this.x)*this.scale+W/2,y:(wy-this.y)*this.scale+H/2};},
+ zoomAt(sx,sy,f){const b=this.s2w(sx,sy);this.scale=clamp(this.scale*f,this.minScale,this.maxScale);const a=this.s2w(sx,sy);this.x+=b.x-a.x;this.y+=b.y-a.y;}};
+const game={galaxySeed:20260723,systemId:'SOL-PRIME',parentId:null,parentDist:0,visited:[],neighbors:[],
+ time:0,timeScale:1,tsIdx:0,TS:[1,10,60,600,3600],paused:false,state:'FLIGHT',
+ hyperT:0,hyperTarget:null,hurtFlash:0,radWarn:0,shake:0,
+ wanted:0,crimeT:0,autoSaveT:0,dayIdx:-1,
+ settings:{orbits:true,labels:true,grid:false,prediction:true,shake:true,sound:true}};
+const player={kind:'ship',id:'player',name:'«Кестрель»',type:'player',isPlayer:true,
+ x:0,y:0,vx:0,vy:0,angle:0,angVel:0,radius:0.01,
+ hull:100,maxHull:100,shield:100,maxShield:100,shieldHitT:0,shieldFlash:0,
+ fuel:100,credits:5000,cargo:{},missionCargo:[],cargoCap:20,missiles:4,
+ thrust:0.5,revThrust:0.3,latThrust:0.35,turnAcc:6,maxTurn:1.7,
+ sas:true,scoop:false,mining:false,armed:true,power:'balanced',
+ upgrades:{engine:0,cargo:0,shield:0},sub:{engine:1,weapon:1,shieldgen:1},
+ thrVis:0,dockState:'NONE',dockT:0,dockStation:null,dead:false,deadT:0,invuln:0,scanCd:0,energy:100};
+let sys=null,ships=[],projectiles=[],pods=[],particles=[],logArr=[],missions=[],bountyPending=null;
+let ui={tab:null,target:null,hover:null,selected:null,follow:true,radarMode:'local',scanned:new Set(),attackMode:false};
+const destroyedAst=new Set(),astHp=new Map();
+let activeAst=[];
+const spriteCache=new Map();
+function cacheGet(k){const v=spriteCache.get(k);if(v){spriteCache.delete(k);spriteCache.set(k,v);}return v;}
+function cacheSet(k,v){if(spriteCache.size>70){const fk=spriteCache.keys().next().value;spriteCache.delete(fk);}spriteCache.set(k,v);}
+/* ================= ВВОД ================= */
+const keys={};
+const mouse={x:0,y:0,down:false,btn:0,drag:false,sx:0,sy:0,camx:0,camy:0};
+addEventListener('keydown',e=>{
+ Snd.init();
+ if(e.code==='Space'||e.code==='Tab')e.preventDefault();
+ keys[e.code]=true;
+ if(e.repeat)return;
+ if(e.code==='F1'){toggleHelp();return;}
+ if(e.code==='Escape'){closeDrawer();hideCtx();el('help').classList.add('hidden');return;}
+ if(game.state==='HYPERSPACE'||player.dead)return;
+ const D=e.code;
+ if(D.startsWith('Digit')){const n=+D.slice(5);const tabs=['ship','nav','weapons','cargo','trade','comms','system'];if(n>=1&&n<=7)toggleTab(tabs[n-1]);}
+ else if(D==='KeyX'){player.sas=!player.sas;toast('САС '+(player.sas?'ВКЛ':'ВЫКЛ'),'ok',2);Snd.click();}
+ else if(D==='KeyV'){game.settings.prediction=!game.settings.prediction;Snd.click();}
+ else if(D==='KeyR'){ui.radarMode=ui.radarMode==='local'?'system':'local';Snd.click();}
+ else if(D==='KeyG'){game.settings.grid=!game.settings.grid;Snd.click();}
+ else if(D==='KeyO'){game.settings.orbits=!game.settings.orbits;Snd.click();}
+ else if(D==='KeyL'){game.settings.labels=!game.settings.labels;Snd.click();}
+ else if(D==='KeyF'){ui.follow=true;toast('Камера следует за кораблём','ok',2);}
+ else if(D==='KeyP'){game.paused=!game.paused;toast(game.paused?'ПАУЗА':'Продолжение','warn',2);}
+ else if(D==='KeyY'){requestDock();}
+ else if(D==='KeyH'){hailTarget();}
+ else if(D==='KeyK'){fireMissile();}
+ else if(D==='KeyM'){player.mining=!player.mining;if(player.mining)player.armed=player.armed;toast('Горный лазер '+(player.mining?'ВКЛ':'ВЫКЛ'),'ok',2);Snd.click();}
+ else if(D==='Comma'){setTS(game.tsIdx-1);}
+ else if(D==='Period'){setTS(game.tsIdx+1);}
+ else if(D==='Tab'){cycleTarget(e.shiftKey?-1:1);}
+ else if(['KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE'].includes(D)&&autopilot.mode){cancelAutopilot('Ручное управление');}
+});
+addEventListener('keyup',e=>{keys[e.code]=false;});
+canvas.addEventListener('wheel',e=>{
+ e.preventDefault();Snd.init();
+ let f=Math.exp(-e.deltaY*(e.ctrlKey?0.003:e.shiftKey?0.0004:0.0012));
+ camera.zoomAt(e.clientX,e.clientY,f);
+},{passive:false});
+canvas.addEventListener('mousedown',e=>{
+ Snd.init();hideCtx();
+ mouse.down=true;mouse.btn=e.button;mouse.drag=false;mouse.sx=e.clientX;mouse.sy=e.clientY;mouse.camx=camera.x;mouse.camy=camera.y;
+});
+addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;
+ if(mouse.down&&(mouse.btn===1||mouse.btn===0)){
+  const dx=e.clientX-mouse.sx,dy=e.clientY-mouse.sy;
+  if(mouse.drag||Math.hypot(dx,dy)>5){mouse.drag=true;ui.follow=false;
+   camera.x=mouse.camx-dx/camera.scale;camera.y=mouse.camy-dy/camera.scale;}
+ }
+ tooltipCheck(e.clientX,e.clientY);
+});
+addEventListener('mouseup',e=>{
+ if(!mouse.down)return;mouse.down=false;
+ const inRadar=isInRadar(e.clientX,e.clientY);
+ if(mouse.drag){mouse.drag=false;return;}
+ if(inRadar&&e.button===0){ui.radarMode=ui.radarMode==='local'?'system':'local';Snd.click();return;}
+ if(e.button===0){
+  const o=pickAt(e.clientX,e.clientY);
+  selectObject(o);
+ }else if(e.button===2){openCtx(e.clientX,e.clientY);}
+});
+canvas.addEventListener('dblclick',e=>{const o=pickAt(e.clientX,e.clientY);if(o)focusObject(o);});
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('pointerdown',()=>Snd.init(),{once:true});
+/* ================= UI: ВСПОМОГАТЕЛЬНОЕ ================= */
+function toast(msg,cls='',dur=5){
+ const t=document.createElement('div');t.className='toast '+cls;t.textContent=msg;
+ el('toasts').appendChild(t);
+ const kill=()=>t.remove();t.onclick=kill;setTimeout(kill,dur*1000);
+ while(el('toasts').children.length>5)el('toasts').firstChild.remove();
+}
+function log(tag,msg,color='#bfe8ff'){
+ logArr.push({t:game.time,tag,msg,color});
+ if(logArr.length>120)logArr.shift();
+ if(ui.tab==='comms')renderDrawer();
+}
+function setTS(i){game.tsIdx=clamp(i,0,game.TS.length-1);game.timeScale=game.TS[game.tsIdx];Snd.click();}
+function allowedTS(){
+ let d=Infinity;
+ for(const b of sys.planets){d=Math.min(d,Math.hypot(b.x-player.x,b.y-player.y)-b.radius);}
+ d=Math.min(d,Math.hypot(player.x,player.y)-sys.star.radius);
+ for(const s of sys.stations)d=Math.min(d,Math.hypot(s.x-player.x,s.y-player.y));
+ for(const s of ships)if(s.hostile)d=Math.min(d,Math.hypot(s.x-player.x,s.y-player.y));
+ if(d<40)return 1;if(d<400)return 10;if(d<4000)return 60;if(d<40000)return 600;return 3600;
+}
+/* ================= ЦЕЛИ / ВЫБОР ================= */
+function pickables(){
+ const arr=[sys.star,...sys.planets,...sys.stations,...ships];
+ if(camera.scale>0.02)arr.push(...activeAst);
+ arr.push(...pods);
+ return arr;
+}
+function pickAt(sx,sy){
+ let best=null,bd=1e9;
+ for(const o of pickables()){
+  const p=camera.w2s(o.x,o.y);
+  const sr=(o.radius||0.01)*camera.scale;
+  const thr=Math.max(13,sr+8);
+  const d=Math.hypot(p.x-sx,p.y-sy);
+  if(d<thr&&d<bd){bd=d;best=o;}
+ }
+ return best;
+}
+function selectObject(o){
+ ui.target=o;ui.selected=o;
+ if(o){Snd.click();}
+ updateTargetBox();
+}
+function cycleTarget(dir){
+ const list=[...sys.stations,...ships,...sys.planets];
+ if(!list.length)return;
+ let i=list.indexOf(ui.target);
+ i=(i+dir+list.length)%list.length;
+ selectObject(list[i]);
+}
+function focusObject(o){
+ camera.x=o.x;camera.y=o.y;ui.follow=false;
+ const fit=Math.min(W,H)/((o.radius||1)*8);
+ camera.scale=clamp(fit,camera.minScale,camera.maxScale);
+}
+function objFactionColor(o){
+ if(o.kind==='star')return '#ffd75e';
+ if(o.kind==='planet')return '#9fd8ff';
+ if(o.kind==='station')return '#ce93d8';
+ if(o.kind==='asteroid')return '#8d6e63';
+ if(o.kind==='pod')return '#7fe08a';
+ if(o.kind==='ship'){if(o.type==='police')return '#ffd54f';if(o.type==='pirate')return game.settings.colorblind?'#ff9040':'#ef5350';return '#4fc3f7';}
+ return '#fff';
+}
+/* ================= КОНТЕКСТНОЕ МЕНЮ ================= */
+function openCtx(sx,sy){
+ const o=pickAt(sx,sy);const m=el('ctxmenu');m.innerHTML='';
+ const add=(label,fn)=>{const d=document.createElement('div');d.textContent=label;d.onclick=()=>{hideCtx();fn();};m.appendChild(d);};
+ if(o){
+  const hd=document.createElement('div');hd.className='hd';hd.textContent=o.name||o.kind;m.appendChild(hd);
+  if(o.kind==='station'){add('▸ Лететь',()=>flyTo(o));add('▸ Автопилот: стыковка',()=>apDock(o));add('▸ Запросить стыковку [Y]',()=>requestDock(o));add('▸ Цель',()=>selectObject(o));add('▸ Инфо',()=>{selectObject(o);openTab('nav');});}
+  else if(o.kind==='planet'){add('▸ Лететь',()=>flyTo(o));add('▸ Выйти на орбиту',()=>apOrbit(o));add('▸ Цель',()=>selectObject(o));add('▸ Инфо',()=>{selectObject(o);showPlanetInfo(o);});}
+  else if(o.kind==='ship'){add('▸ Цель',()=>selectObject(o));add('▸ Лететь',()=>flyTo(o));add('▸ Атака',()=>{selectObject(o);ui.attackMode=true;toast('Режим атаки: '+o.name,'bad',3);});add('▸ Вызов [H]',()=>{selectObject(o);hailTarget();});add('▸ Сканировать',()=>{selectObject(o);scanTarget();});}
+  else if(o.kind==='asteroid'){add('▸ Цель (добыча)',()=>selectObject(o));add('▸ Лететь',()=>flyTo(o));}
+  else if(o.kind==='pod'){add('▸ Лететь',()=>flyTo(o));add('▸ Инфо',()=>toast('Грузовой контейнер: '+GOODB[o.good].n,'',4));}
+  else if(o.kind==='star'){add('▸ Инфо',()=>showStarInfo());}
+ }else{
+  const w=camera.s2w(sx,sy);
+  const hd=document.createElement('div');hd.className='hd';hd.textContent='Космос: '+fmtDist(Math.hypot(w.x,w.y))+' от звезды';m.appendChild(hd);
+  add('▸ Лететь сюда',()=>{autopilot={mode:'goto',target:null,point:{x:w.x,y:w.y}};toast('Автопилот: курс проложен','ok',2);});
+  add('▸ Центрировать камеру',()=>{camera.x=w.x;camera.y=w.y;ui.follow=false;});
+  add('▸ Вся система',()=>zoomToSystem());
+ }
+ m.style.left=clamp(sx,0,W-190)+'px';m.style.top=clamp(sy,0,H-220)+'px';m.classList.remove('hidden');
+}
+function hideCtx(){el('ctxmenu').classList.add('hidden');}
+addEventListener('click',e=>{if(!el('ctxmenu').contains(e.target))hideCtx();});
+function zoomToSystem(){ui.follow=false;camera.x=0;camera.y=0;camera.scale=camera.minScale*1.02;}
+/* ================= ТУЛТИП ================= */
+let ttT=0;
+function tooltipCheck(sx,sy){
+ const now=performance.now();if(now-ttT<40)return;ttT=now;
+ if(mouse.drag||sx>W-230&&sy>H-420){el('tooltip').classList.add('hidden');ui.hover=null;return;}
+ const o=pickAt(sx,sy);ui.hover=o;
+ const tt=el('tooltip');
+ if(!o){tt.classList.add('hidden');return;}
+ let html='<b>'+(o.name||'Объект')+'</b><br>';
+ if(o.kind==='planet'){html+='Планета · '+planetTypeName(o.type)+'<br>Температура: '+Math.round(o.temp)+' K<br>Гравитация: '+o.g.toFixed(1)+' м/с²<br>Атмосфера: '+o.atm;}
+ else if(o.kind==='star'){html+='Звезда класса '+o.cls+' · '+Math.round(o.temp)+' K';}
+ else if(o.kind==='station'){html+='Станция · '+o.econName+'<br>'+o.govName+' · нас. '+fmtPop(o.population)+'<br>Рынок и стыковка доступны';}
+ else if(o.kind==='ship'){html+=shipTypeName(o.type)+' · '+(o.faction||'—');if(ui.scanned.has(o.id)&&o.cargoManifest)html+='<br>Груз: '+o.cargoManifest;}
+ else if(o.kind==='asteroid'){html+='Астероид · '+astCompName(o.comp)+'<br>Размер: '+Math.round(o.size*1000)+' м';}
+ else if(o.kind==='pod'){html+='Контейнер: '+GOODB[o.good].n+' ×'+o.qty;}
+ html+='<br><span style="opacity:.6">'+fmtDist(Math.hypot(o.x-player.x,o.y-player.y))+'</span>';
+ tt.innerHTML=html;
+ tt.style.left=clamp(sx+16,0,W-270)+'px';tt.style.top=clamp(sy+14,0,H-160)+'px';
+ tt.classList.remove('hidden');
+}
+function planetTypeName(t){return{hot:'Раскалённая',rocky:'Скалистая',terran:'Землеподобная',ice:'Ледяная',frozen:'Замёрзшая',gas_warm:'Газовый гигант',gas_cold:'Ледяной гигант'}[t]||t;}
+function shipTypeName(t){return{trader:'Торговец',police:'Полиция',pirate:'Пират'}[t]||t;}
+function astCompName(c){return{iron:'Железо',silicate:'Силикаты',carbon:'Углерод',gold:'Драгметаллы',ice:'Лёд'}[c]||c;}
+function fmtPop(p){if(p>1e9)return (p/1e9).toFixed(1)+' млрд';if(p>1e6)return (p/1e6).toFixed(1)+' млн';return fmt(p);}
+/* ================= ВКЛАДКИ / DRAWER ================= */
+const TAB_TITLES={ship:'КОРАБЛЬ',nav:'НАВИГАЦИЯ',weapons:'ОРУЖИЕ',cargo:'ТРЮМ',trade:'ТОРГОВЛЯ',comms:'СВЯЗЬ И ЖУРНАЛ',system:'СИСТЕМА'};
+function toggleTab(t){if(ui.tab===t)closeDrawer();else openTab(t);}
+function openTab(t){ui.tab=t;el('drawer').classList.remove('hidden');el('drawer-title').textContent=TAB_TITLES[t];renderDrawer();Snd.click();}
+function closeDrawer(){ui.tab=null;el('drawer').classList.add('hidden');}
+el('drawer-close').onclick=closeDrawer;
+el('drawer-body').addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.act==='ts'){setTS(+b.dataset.id);renderDrawer();return;}
+ if(b.dataset.act==='arm'){player.armed=!player.armed;Snd.click();renderDrawer();return;}
+ const act=b.dataset.act,id=b.dataset.id;
+ handleAction(act,id);
+});
+function handleAction(act,id){
+ Snd.click();
+ const st=id?sys.stations.find(s=>s.id===id):null;
+ switch(act){
+  case 'close':closeDrawer();break;
+  case 'sas':player.sas=!player.sas;break;
+  case 'scoop':player.scoop=!player.scoop;toast('Топливный зонд '+(player.scoop?'ВКЛ':'ВЫКЛ'),'ok',2);break;
+  case 'pred':game.settings.prediction=!game.settings.prediction;break;
+  case 'power':player.power=id;break;
+  case 'undock':undock();break;
+  case 'flyto':{const o=findObj(id);if(o)flyTo(o);break;}
+  case 'orbit':{const o=findObj(id);if(o)apOrbit(o);break;}
+  case 'apdock':{if(st)apDock(st);break;}
+  case 'buy':{buyGood(id,1);break;}
+  case 'buy10':{buyGood(id,10);break;}
+  case 'sell':{sellGood(id,1);break;}
+  case 'sell10':{sellGood(id,10);break;}
+  case 'jettison':{jettison(id);break;}
+  case 'accept':{acceptMission(+id);break;}
+  case 'abandon':{abandonMission(+id);break;}
+  case 'repair':{repairAll();break;}
+  case 'refuel':{refuel();break;}
+  case 'buymissile':{buyMissile();break;}
+  case 'upgrade':{buyUpgrade(id);break;}
+  case 'payfine':{payFine();break;}
+  case 'jump':{startJump(id);break;}
+  case 'toggleset':{game.settings[id]=!game.settings[id];break;}
+  case 'save':{saveGame(true);break;}
+  case 'load':{if(loadGame())toast('Игра загружена','ok');break;}
+  case 'newgame':{if(confirm('Начать новую игру? Текущий прогресс будет удалён.'))newGame();break;}
+  case 'help':{toggleHelp();break;}
+  case 'zoomsys':{zoomToSystem();break;}
+ }
+ renderDrawer();
+}
+function findObj(id){
+ if(id==='star')return sys.star;
+ return sys.planets.find(p=>p.id===id)||sys.stations.find(s=>s.id===id)||ships.find(s=>s.id===id);
+}
+function renderDrawer(){
+ if(!ui.tab)return;const b=el('drawer-body');
+ if(ui.tab==='ship')b.innerHTML=drawerShip();
+ else if(ui.tab==='nav')b.innerHTML=drawerNav();
+ else if(ui.tab==='weapons')b.innerHTML=drawerWeapons();
+ else if(ui.tab==='cargo')b.innerHTML=drawerCargo();
+ else if(ui.tab==='trade')b.innerHTML=drawerTrade();
+ else if(ui.tab==='comms')b.innerHTML=drawerComms();
+ else if(ui.tab==='system')b.innerHTML=drawerSystem();
+}
+const btn=(act,label,id='',dis=false,cls='')=>`<button data-act="${act}" data-id="${id}" ${dis?'disabled':''} class="${cls}">${label}</button>`;
+function drawerShip(){
+ const docked=player.dockState==='DOCKED';
+ const u=player.upgrades;
+ return `
+ <div class="sec-h">ПОЛЁТНЫЕ СИСТЕМЫ</div>
+ <div class="row">${btn('sas','САС / Стабилизация ['+(player.sas?'ВКЛ':'ВЫКЛ')+']')} <span class="hint">гасит скорость относительно ближайшего тела [X]</span></div>
+ <div class="row">${btn('scoop','Топливный зонд ['+(player.scoop?'ВКЛ':'ВЫКЛ')+']')} <span class="hint">заправка у звезды (осторожно: радиация!)</span></div>
+ <div class="row">${btn('pred','Прогноз траектории ['+(game.settings.prediction?'ВКЛ':'ВЫКЛ')+']')} <span class="hint">[V]</span></div>
+ ${docked?`<div class="row">${btn('undock','ОТСТЫКОВАТЬСЯ','','','danger')}</div>`:''}
+ <div class="sec-h">РАСПРЕДЕЛЕНИЕ ЭНЕРГИИ</div>
+ <div class="row">${btn('power','СБАЛАНС.','balanced','',player.power==='balanced'?'on':'')}${btn('power','ДВИГАТЕЛИ','engines','',player.power==='engines'?'on':'')}${btn('power','ЩИТЫ','shields','',player.power==='shields'?'on':'')}
+ <span class="hint">${{balanced:'всё равномерно',engines:'+25% тяга, −30% щиты',shields:'+50% реген. щита, −20% тяга'}[player.power]}</span></div>
+ <div class="sec-h">ХАРАКТЕРИСТИКИ «КЕСТРЕЛЬ»</div>
+ <div class="row">Тяга: ${(player.thrust*(1+0.15*u.engine)*(player.power==='engines'?1.25:player.power==='shields'?0.8:1)).toFixed(2)} км/с² · Разворот: ${player.maxTurn.toFixed(1)} рад/с · Трюм: ${player.cargoCap} т</div>
+ <div class="row">Подсистемы: Двигатель ${(player.sub.engine*100)|0}% · Оружие ${(player.sub.weapon*100)|0}% · Щитоген. ${(player.sub.shieldgen*100)|0}%</div>
+ <div class="sec-h">МОДЕРНИЗАЦИЯ ${docked?'':'<span class="hint">(только на станции)</span>'}</div>
+ <div class="row">Двигатель ур.${u.engine}/3 ${u.engine<3?btn('upgrade','+'+(800*(u.engine+1))+' кр','engine',!docked||player.credits<800*(u.engine+1)):'<span class="hint">МАКС</span>'}</div>
+ <div class="row">Трюм ур.${u.cargo}/3 (+8т) ${u.cargo<3?btn('upgrade','+'+(1200*(u.cargo+1))+' кр','cargo',!docked||player.credits<1200*(u.cargo+1)):'<span class="hint">МАКС</span>'}</div>
+ <div class="row">Щиты ур.${u.shield}/3 (+25) ${u.shield<3?btn('upgrade','+'+(1000*(u.shield+1))+' кр','shield',!docked||player.credits<1000*(u.shield+1)):'<span class="hint">МАКС</span>'}</div>`;
+}
+function drawerNav(){
+ let h='<div class="sec-h">АВТОПИЛОТ</div>';
+ h+=`<div class="row">${autopilot.mode?'Активен: '+apDesc()+' '+btn('apcancel','ОТМЕНА','','','danger'):'Не активен — выберите цель ниже или кликните ПКМ по карте'}</div>`;
+ h+='<div class="sec-h">ТЕЛА СИСТЕМЫ</div>';
+ h+=`<div class="row"><b style="color:${sys.star.color}">★ ${sys.name} ${sys.star.cls}</b><span class="sp"></span>${fmtDist(Math.hypot(player.x,player.y))}</div>`;
+ for(const p of sys.planets){
+  const d=Math.hypot(p.x-player.x,p.y-player.y);
+  h+=`<div class="row">${p.name} <span class="hint">${planetTypeName(p.type)}</span><span class="sp"></span>${fmtDist(d)} ${btn('flyto','Лететь',p.id)} ${btn('orbit','Орбита',p.id)}</div>`;
+ }
+ h+='<div class="sec-h">СТАНЦИИ</div>';
+ for(const s of sys.stations){
+  const d=Math.hypot(s.x-player.x,s.y-player.y);
+  h+=`<div class="row">${s.name} <span class="hint">${s.econName}</span><span class="sp"></span>${fmtDist(d)} ${btn('flyto','Лететь',s.id)} ${btn('apdock','Стыковка',s.id)}</div>`;
+ }
+ h+='<div class="sec-h">ГИПЕРПРЫЖОК <span class="hint">(топливо: '+Math.round(player.fuel)+'%)</span></div>';
+ if(game.state==='HYPERSPACE')h+='<div class="row" style="color:var(--warn)">ЗАРЯДКА ГИПЕРПРИВОДА... '+game.hyperT.toFixed(1)+'с</div>';
+ for(const n of game.neighbors){
+  const cost=Math.round(n.dist*4.5);
+  h+=`<div class="row">${n.id.split('>').pop().toUpperCase()} <span class="hint">${n.dist.toFixed(1)} св.лет</span><span class="sp"></span>−${cost}% топлива ${btn('jump','ПРЫЖОК',n.id,player.fuel<cost||game.state!=='FLIGHT')}</div>`;
+ }
+ h+=`<div class="row">${btn('zoomsys','Показать всю систему')}</div>`;
+ return h;
+}
+function drawerWeapons(){
+ return `
+ <div class="sec-h">ГРУППЫ ОГНЯ</div>
+ <div class="row">Импульсный лазер [J — огонь] <span class="sp"></span> ${player.armed?btn('arm','ВЗВЕДЕНО','','','on'):btn('arm','ПРЕДОХРАНИТЕЛЬ')}</div>
+ <div class="row">Ракеты ×${player.missiles} [K — пуск по цели] <span class="hint">самонаведение, нужен захват цели</span></div>
+ <div class="row">Горный лазер [M] <span class="sp"></span> ${player.mining?'<span style="color:var(--ok)">ВКЛ</span>':'<span class="hint">выкл</span>'} <span class="hint">разрушает астероиды в 3 км по курсу</span></div>
+ <div class="sec-h">ЭНЕРГИЯ</div>
+ <div class="row"><div class="bar" style="flex:1"><i id="enBar" style="width:${player.energy}%;background:linear-gradient(90deg,#2a7fb0,#8fd8ff)"></i></div><span class="val">${Math.round(player.energy)}%</span></div>
+ <div class="hint">Лазер: 3.5 эн/выстрел · Ракета: 5 эн · Горный лазер: 6 эн/с. Распределение энергии — вкладка «Корабль».</div>
+ <div class="sec-h">СОВЕТ</div><div class="hint">ИИ противников использует упреждение (lead targeting). Уклоняйтесь рывками перпендикулярно курсу [Q/E].</div>`;
+}
+function drawerCargo(){
+ let h=`<div class="row">Загрузка: ${cargoMass().toFixed(1)}/${player.cargoCap} т</div>`;
+ h+='<div class="sec-h">ГРУЗЫ</div>';
+ let any=false;
+ for(const [g,q] of Object.entries(player.cargo)){
+  if(q<=0)continue;any=true;const gd=GOODB[g];const ill=!gd.legal(sys);
+  h+=`<div class="row">${gd.n} ×${q} (${(gd.mass*q).toFixed(1)}т) <span class="tag ${ill?'ill':'leg'}">${ill?'КОНТРАБАНДА':'легально'}</span><span class="sp"></span>${btn('jettison','Выбросить',g)}</div>`;
+ }
+ for(const mc of player.missionCargo){
+  h+=`<div class="row">📦 Посылка → ${mc.destName} (${mc.qty}т) <span class="tag leg">МИССИЯ</span><span class="sp"></span>${btn('jettison','Выбросить (провал)','m'+mc.id)}</div>`;
+ }
+ if(!any&&!player.missionCargo.length)h+='<div class="hint">Трюм пуст. Купите товары на станции (вкладка «Торговля» при стыковке).</div>';
+ return h;
+}
+function drawerTrade(){
+ const st=player.dockStation;
+ if(player.dockState!=='DOCKED'||!st)return '<div class="hint">Торговля доступна только при стыковке. Подлетите к станции и нажмите [Y] или «Стыковка».</div>';
+ let h=`<div class="row"><b>${st.name}</b> · ${st.econName} · ${st.govName} <span class="sp"></span>Кредиты: <b style="color:var(--warn)">${fmt(player.credits)} кр</b></div>`;
+ h+='<div class="sec-h">РЫНОК <span class="hint">(дефицит = выгодно продавать)</span></div>';
+ for(const g of GOODS){
+  const m=st.market[g.id];const price=g.base*m.mod;const buy=price*1.06,sell=price*0.94;
+  const ill=!g.legal(sys);const have=player.cargo[g.id]||0;
+  const demand=m.mod>1.15?'<span style="color:var(--ok)">дефицит</span>':m.mod<0.85?'<span style="color:var(--bad)">избыток</span>':'норма';
+  h+=`<div class="row">${g.n} ${ill?'<span class="tag ill">ЗАПРЕЩЕНО</span>':''}<span class="sp"></span>
+   покупка ${buy.toFixed(1)} ${btn('buy','+1',g.id,player.credits<buy||cargoMass()+g.mass>player.cargoCap)}${btn('buy10','+10',g.id,player.credits<buy*10||cargoMass()+g.mass*10>player.cargoCap)}
+   продажа ${sell.toFixed(1)} ${btn('sell','−1',g.id,have<1)}${btn('sell10','−10',g.id,have<10)}
+   <span style="width:70px;text-align:right">${demand}</span></div>`;
+ }
+ h+='<div class="sec-h">ОБСЛУЖИВАНИЕ</div>';
+ h+=`<div class="row">${btn('refuel','Заправить ('+refuelCost().toFixed(0)+' кр)',refuelCost()>player.credits||player.fuel>99?'x':'')} ${btn('buymissile','Ракета +1 (150 кр)','',player.credits<150)} ${btn('repair','Ремонт и перезарядка ('+repairCost().toFixed(0)+' кр)','',player.credits<repairCost()||repairCost()<=0)}</div>`;
+ return h;
+}
+function drawerComms(){
+ let h='<div class="sec-h">МИССИИ</div>';
+ const avail=getStationMissions(player.dockStation);
+ if(player.dockState==='DOCKED'&&avail.length){
+  for(const m of avail){
+   h+=`<div class="row">${m.icon} <b>${m.title}</b><span class="sp"></span>${m.desc} <span style="color:var(--warn)">${m.reward} кр</span> ${btn('accept','ПРИНЯТЬ',m.idx)}</div>`;
+  }
+ }else h+='<div class="hint">Контракты доступны на доске объявлений станции при стыковке.</div>';
+ if(missions.length){
+  h+='<div class="sec-h">АКТИВНЫЕ КОНТРАКТЫ</div>';
+  for(const m of missions){
+   h+=`<div class="row">${m.icon} ${m.title}: ${m.desc} <span class="hint">осталось ${fmtTime(m.deadline-game.time)}</span><span class="sp"></span>${btn('abandon','ОТКАЗАТЬСЯ',m.id)}</div>`;
+  }
+ }
+ if(game.wanted>0)h+=`<div class="row" style="color:var(--bad)">⚠ РОЗЫСК: ${game.wanted} ${player.dockState==='DOCKED'?btn('payfine','ОПЛАТИТЬ ШТРАФ ('+(game.wanted*50)+' кр)','',player.credits<game.wanted*50):'<span class="hint">— оплатите штраф на станции</span>'}</div>`;
+ h+='<div class="sec-h">ЖУРНАЛ СВЯЗИ</div>';
+ for(let i=logArr.length-1;i>=Math.max(0,logArr.length-40);i--){
+  const l=logArr[i];h+=`<div class="row" style="color:${l.color}"><span class="hint">[${fmtClock(l.t)}]</span> [${l.tag}] ${l.msg}</div>`;
+ }
+ return h;
+}
+function drawerSystem(){
+ const s=game.settings;
+ return `
+ <div class="sec-h">СИСТЕМА ${sys.name.toUpperCase()}</div>
+ <div class="row">Правительство: ${sys.govName} · Безопасность: ${(sys.security*100)|0}% · Население: ${fmtPop(sys.population)}</div>
+ <div class="row">Звезда: ${sys.star.cls} (${Math.round(sys.star.temp)} K) · Планет: ${sys.planets.length} · Пояса: ${sys.belts.length} · Станций: ${sys.stations.length}</div>
+ <div class="sec-h">ВРЕМЯ</div>
+ <div class="row">Сжатие: ${game.TS.map((t,i)=>btn('ts','×'+t,i,false,t===game.timeScale?'on':'')).join('')} <span class="hint">авто-ограничение у объектов</span></div>
+ <div class="sec-h">НАСТРОЙКИ КАРТЫ</div>
+ <div class="row">${btn('toggleset','Орбиты ['+(s.orbits?'ВКЛ':'ВЫКЛ')+']','orbits')} ${btn('toggleset','Подписи ['+(s.labels?'ВКЛ':'ВЫКЛ')+']','labels')} ${btn('toggleset','Сетка ['+(s.grid?'ВКЛ':'ВЫКЛ')+']','grid')} ${btn('toggleset','Тряска ['+(s.shake?'ВКЛ':'ВЫКЛ')+']','shake')} ${btn('toggleset','Звук ['+(s.sound?'ВКЛ':'ВЫКЛ')+']','sound')}</div>
+ <div class="sec-h">ИГРА</div>
+ <div class="row">${btn('save','СОХРАНИТЬ')} ${btn('load','ЗАГРУЗИТЬ')} ${btn('newgame','НОВАЯ ИГРА','','','danger')} ${btn('help','СПРАВКА [F1]')}</div>
+  <div class="hint">Автосохранение: при стыковке, прыжке и каждые 3 минуты.</div>`;
+}
+/* ================= HUD ================= */
+let hudT=0;
+function updateHUD(dt){
+ hudT+=dt;if(hudT<0.12)return;hudT=0;
+ const ref=getRefFrame(player.x,player.y);
+ const rel=Math.hypot(player.vx-(ref?ref.vx:0),player.vy-(ref?ref.vy:0));
+ el('hullBar').style.width=clamp(player.hull,0,100)+'%';el('hullBar').className=player.hull<30?'bad':'';
+ el('hullTxt').textContent=Math.round(player.hull)+'%';
+ el('shieldBar').style.width=clamp(player.shield,0,player.maxShield)/(player.maxShield/100)+'%';
+ el('shieldTxt').textContent=Math.round(player.shield);
+ el('fuelBar').style.width=clamp(player.fuel,0,100)+'%';el('fuelBar').className=player.fuel<15?'bad':'fu';
+ el('fuelTxt').textContent=Math.round(player.fuel)+'%';
+ el('speedTxt').textContent=fmtSpeed(rel);
+ el('thrTxt').textContent=Math.round(player.thrVis*100)+'%';
+ el('cargoTxt').textContent=cargoMass().toFixed(0)+'/'+player.cargoCap+' т';
+ el('credTxt').textContent=fmt(player.credits)+' кр';
+ el('mHull').textContent=Math.round(player.hull)+'%';el('mShield').textContent=Math.round(player.shield);
+ el('mFuel').textContent=Math.round(player.fuel)+'%';el('mCred').textContent=fmt(player.credits);
+ el('mTime').textContent='×'+effectiveTS();
+ const ts=el('tscale');ts.textContent='×'+game.timeScale+(effectiveTS()<game.timeScale?' →×'+effectiveTS():'');
+ ts.className=effectiveTS()<game.timeScale?'limited':'';
+ el('datestr').textContent=fmtDate(game.time);
+ el('sysname').textContent='✦ '+sys.name.toUpperCase();
+ el('sysmeta').textContent=sys.govName+' · безоп. '+(sys.security*100|0)+'% · нас. '+fmtPop(sys.population);
+ el('wanted').textContent=game.wanted>0?'⚠ РОЗЫСК: '+'★'.repeat(clamp(Math.ceil(game.wanted/20),1,5))+(game.wanted>=20?' — полиция в погоню!':''):'';
+ // цель
+ updateTargetBox();
+ // автопилот
+ el('apline').textContent=autopilot.mode?('⌖ АВТОПИЛОТ: '+apDesc()+' · ETA '+fmtTime(apETA())+' [любая клавиша тяги — отмена]'):'';
+ el('dockline').textContent=player.dockState!=='NONE'&&player.dockState!=='FLIGHT'?('СТЫКОВКА: '+{REQUESTED:'запрос...',CLEARED:'разрешение получено',DOCKING:'манёвр...',DOCKED:'ЗАСТЫКОВАН — '+player.dockStation.name,UNDOCKING:'отстыковка...'}[player.dockState]):'';
+ if(ui.tab==='trade'&&player.dockState==='DOCKED')renderDrawer();
+}
+function updateTargetBox(){
+ const o=ui.target;
+ const bDock=el('bDock'),bFly=el('bFly'),bOrbit=el('bOrbit'),bAtk=el('bAttack'),bHail=el('bHail'),bScan=el('bScan'),bUnd=el('bUndock');
+ if(player.dockState==='DOCKED'){
+  el('tname').textContent='⚓ '+player.dockStation.name;
+  el('tinfo').innerHTML='ЗАСТЫКОВАН · рынок, ремонт и миссии — вкладки 4-6';
+  bUnd.classList.remove('hidden');bDock.classList.add('hidden');
+  bFly.disabled=bOrbit.disabled=bAtk.disabled=bHail.disabled=bScan.disabled=true;
+  return;
+ }
+ bUnd.classList.add('hidden');bDock.classList.remove('hidden');
+ bFly.disabled=bOrbit.disabled=bAtk.disabled=bHail.disabled=bScan.disabled=false;
+ if(!o){el('tname').textContent='— не выбрана —';el('tinfo').innerHTML='<span class="hint">Клик по объекту · Tab — перебор · ПКМ — меню</span>';bDock.disabled=true;bOrbit.disabled=true;bAtk.disabled=true;bHail.disabled=true;bScan.disabled=true;return;}
+ const d=Math.hypot(o.x-player.x,o.y-player.y);
+ const rv=Math.hypot((o.vx||0)-player.vx,(o.vy||0)-player.vy);
+ el('tname').textContent=(o.kind==='ship'&&o.hostile?'⚔ ':'')+ (o.name||'Объект');
+ let info=o.kind==='planet'?planetTypeName(o.type)+' · '+Math.round(o.temp)+' K':o.kind==='station'?o.econName+' · '+o.govName:o.kind==='ship'?shipTypeName(o.type)+' · корпус '+Math.round(o.hull)+'%':o.kind==='star'?'Звезда '+o.cls:o.kind==='asteroid'?astCompName(o.comp)+' · '+Math.round(o.size*1000)+' м':o.kind==='pod'?'Контейнер: '+GOODB[o.good].n:'';
+ el('tinfo').innerHTML=info+'<br>Дист: <b>'+fmtDist(d)+'</b> · Отн. скорость: <b>'+fmtSpeed(rv)+'</b>'+(o.kind==='ship'&&ui.scanned.has(o.id)&&o.cargoManifest?'<br>Груз: '+o.cargoManifest:'');
+ bDock.disabled=!(o.kind==='station'&&d<40&&rv<0.5);
+ bOrbit.disabled=!(o.kind==='planet'||o.kind==='star');
+ bAtk.disabled=o.kind!=='ship';bHail.disabled=!(o.kind==='ship'||o.kind==='station');bScan.disabled=o.kind!=='ship';
+}
+function fmtDate(t){const day=120+Math.floor(t/86400);const hh=String(Math.floor(t%86400/3600)).padStart(2,'0');const mm=String(Math.floor(t%3600/60)).padStart(2,'0');return 'День '+day+' · '+hh+':'+mm+' · 3251 г.';}
+function fmtClock(t){const s=Math.floor(t);return String(Math.floor(s%86400/3600)).padStart(2,'0')+':'+String(Math.floor(s%3600/60)).padStart(2,'0');}
+function effectiveTS(){return Math.min(game.timeScale,allowedTS());}
+/* ================= КНОПКИ ЦЕЛИ ================= */
+el('bFly').onclick=()=>{if(ui.target)flyTo(ui.target);};
+el('bOrbit').onclick=()=>{if(ui.target)apOrbit(ui.target);};
+el('bDock').onclick=()=>requestDock();
+el('bUndock').onclick=()=>undock();
+el('bAttack').onclick=()=>{if(ui.target){ui.attackMode=true;toast('Режим атаки: '+ui.target.name,'bad',3);}};
+el('bHail').onclick=()=>hailTarget();
+el('bScan').onclick=()=>scanTarget();
+el('bInfo').onclick=()=>{const o=ui.target;if(!o)return;if(o.kind==='planet')showPlanetInfo(o);else if(o.kind==='star')showStarInfo();else if(o.kind==='station')showStationInfo(o);else focusObject(o);};
+el('bp-collapse').onclick=()=>{document.body.classList.toggle('collapsed');el('bp-collapse').textContent=document.body.classList.contains('collapsed')?'▴':'▾';resize();};
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>toggleTab(b.dataset.tab));
+function flyTo(o){autopilot={mode:'goto',target:o,point:null};toast('Автопилот: '+o.name,'ok',2);}
+function showPlanetInfo(p){openTab('nav');toast(p.name+': '+planetTypeName(p.type)+', '+Math.round(p.temp)+' K, g='+p.g.toFixed(1)+' м/с², атмосфера: '+p.atm,'',6);}
+function showStarInfo(){toast(sys.name+' '+sys.star.cls+': '+Math.round(sys.star.temp)+' K, масса '+(sys.star.mass/1.989e30).toFixed(2)+' M☉','',6);}
+function showStationInfo(s){toast(s.name+': '+s.econName+', '+s.govName+', население '+fmtPop(s.population),'',6);}
+/* ================= ФИЗИКА ================= */
+function forward(a){return{x:Math.sin(a),y:-Math.cos(a)};}
+function getRefFrame(x,y){
+ let best=null,bd=200;
+ for(const s of sys.stations){const d=Math.hypot(s.x-x,s.y-y);if(d<bd){bd=d;best=s;}}
+ if(best)return best;
+ for(const p of sys.planets){const d=Math.hypot(p.x-x,p.y-y)-p.radius;if(d<p.radius*6&&d<bd){bd=d;best=p;}}
+ return best;
+}
+function updateBodies(){
+ for(const p of sys.planets){
+  const a=p.phase+p.w*game.time;
+  p.x=Math.cos(a)*p.orbit;p.y=Math.sin(a)*p.orbit;
+  p.vx=-Math.sin(a)*p.orbit*p.w;p.vy=Math.cos(a)*p.orbit*p.w;
+ }
+ for(const s of sys.stations){
+  const a=s.phase+s.w*game.time;
+  if(s.parent){s.x=s.parent.x+Math.cos(a)*s.orbit;s.y=s.parent.y+Math.sin(a)*s.orbit;
+   s.vx=s.parent.vx-Math.sin(a)*s.orbit*s.w;s.vy=s.parent.vy+Math.cos(a)*s.orbit*s.w;}
+  else{s.x=Math.cos(a)*s.orbit;s.y=Math.sin(a)*s.orbit;
+   s.vx=-Math.sin(a)*s.orbit*s.w;s.vy=Math.cos(a)*s.orbit*s.w;}
+  s.rot=game.time*0.15+s.seed%TAU;
+ }
+}
+function gravityAt(x,y){
+ let ax=0,ay=0;
+ {const d2=x*x+y*y+sys.star.radius*sys.star.radius*0.01;const d=Math.sqrt(d2);const f=sys.star.gm/d2;ax+=-x/d*f;ay+=-y/d*f;}
+ for(const p of sys.planets){
+  const dx=p.x-x,dy=p.y-y;const d2=dx*dx+dy*dy+p.radius*p.radius*0.01;const d=Math.sqrt(d2);const f=p.gm/d2;
+  ax+=dx/d*f;ay+=dy/d*f;
+ }
+ return{ax,ay};
+}
+function playerThrustAccel(){
+ let ax=0,ay=0;const f=forward(player.angle),r={x:-f.y,y:f.x};
+ const tm=player.thrust*(1+0.15*player.upgrades.engine)*player.sub.engine*(player.power==='engines'?1.25:player.power==='shields'?0.8:1);
+ if(keys.KeyW){ax+=f.x*tm;ay+=f.y*tm;}
+ if(keys.KeyS){ax-=f.x*player.revThrust*player.sub.engine;ay-=f.y*player.revThrust*player.sub.engine;}
+ if(keys.KeyE){ax+=r.x*player.latThrust*player.sub.engine;ay+=r.y*player.latThrust*player.sub.engine;}
+ if(keys.KeyQ){ax-=r.x*player.latThrust*player.sub.engine;ay-=r.y*player.latThrust*player.sub.engine;}
+ return{ax,ay,tm};
+}
+function physicsStep(dt){
+ const docked=player.dockState==='DOCKED'||player.dockState==='DOCKING';
+ if(!player.dead&&!docked){
+  const g=gravityAt(player.x,player.y);
+  let{ax,ay,tm}=playerThrustAccel();
+  if(autopilot.mode){const a=autopilotAccel(dt);ax=a.ax;ay=a.ay;}
+  const aMag=Math.hypot(ax,ay);
+  player.vx+=(g.ax+ax)*dt;player.vy+=(g.ay+ay)*dt;
+  player.thrVis=clamp(aMag/tm,0,1);
+  if(aMag>0&&player.fuel>0){player.fuel=Math.max(0,player.fuel-0.0012*(aMag/tm)*dt*60);}
+  // САС
+  if(player.sas){
+   const ref=getRefFrame(player.x,player.y);
+   const rvx=player.vx-(ref?ref.vx:0),rvy=player.vy-(ref?ref.vy:0);
+   const k=1-Math.exp(-0.5*dt);
+   player.vx-=rvx*k;player.vy-=rvy*k;
+   player.fuel=Math.max(0,player.fuel-Math.min(Math.hypot(rvx,rvy),8)*0.00025*dt*60);
+  }
+  // торможение Space
+  if(keys.Space){
+   const ref=getRefFrame(player.x,player.y);
+   const rvx=player.vx-(ref?ref.vx:0),rvy=player.vy-(ref?ref.vy:0);
+   const m=Math.hypot(rvx,rvy);
+   if(m>1e-4){const a=Math.min(tm,m/dt);player.vx-=rvx/m*a*dt;player.vy-=rvy/m*a*dt;
+    player.fuel=Math.max(0,player.fuel-0.0012*(a/tm)*dt*60);player.thrVis=Math.max(player.thrVis,a/tm);}
+  }
+  // вращение
+   let rot=0;if(keys.KeyA)rot-=1;if(keys.KeyD)rot+=1;
+   if(rot){player.angVel=clamp(player.angVel+rot*player.turnAcc*dt,-player.maxTurn,player.maxTurn);}
+   else{player.angVel*=Math.exp(-5*dt);}
+   player.angle+=clamp(player.angVel*dt,-0.3,0.3);
+  player.x+=player.vx*dt;player.y+=player.vy*dt;
+  // столкновения с телами
+  if(Math.hypot(player.x,player.y)<sys.star.radius+player.radius)damageShip(player,1e9,null,'сгорел в звезде');
+  for(const p of sys.planets)if(Math.hypot(p.x-player.x,p.y-player.y)<p.radius+player.radius)damageShip(player,1e9,null,'разбился о '+p.name);
+ }else if(player.dockState==='DOCKING'||player.dockState==='DOCKED'){
+  const st=player.dockStation;const dp=dockPoint(st);
+  const k=Math.min(1,dt*2.5);
+  player.x=lerp(player.x,dp.x,k);player.y=lerp(player.y,dp.y,k);
+  player.vx=st.vx;player.vy=st.vy;player.angle=lerp(player.angle,Math.atan2(st.x-dp.x,-(st.y-dp.y)),k);
+  player.thrVis=0;
+ }
+ // NPC
+ for(const s of ships)if(!s.dead)updateShipPhysics(s,dt);
+ // снаряды
+ for(const pr of projectiles){
+  if(pr.kind==='missile'&&pr.target&&!pr.target.dead&&!pr.target.hull===undefined){}
+  if(pr.kind==='missile'&&pr.target&&pr.target.hull>0&&!pr.target.dead){
+   const lt=leadTarget(pr.x,pr.y,pr.target.x,pr.target.y,pr.target.vx,pr.target.vy,Math.hypot(pr.vx,pr.vy)+3);
+   if(lt){const want=Math.atan2(lt.x-pr.x,-(lt.y-pr.y));const d=angDiff(pr.angle,want);
+    pr.angle+=clamp(d,-2.5*dt,2.5*dt);}
+   const sp=Math.hypot(pr.vx,pr.vy)+3*dt;const f=forward(pr.angle);
+   pr.vx=f.x*sp;pr.vy=f.y*sp;
+   if(Math.random()<0.5)spawnParticles(pr.x,pr.y,1,'#ffb454',0.3,0.02,0.4);
+  }
+  pr.x+=pr.vx*dt;pr.y+=pr.vy*dt;pr.life-=dt;
+  if(pr.life<=0){pr.dead=true;continue;}
+  // попадания
+  for(const t of (pr.owner==='player'?ships:[player])){
+   if(t.dead||t===pr.owner)continue;
+   if(pr.owner!=='player'&&t.isPlayer&&player.dockState==='DOCKED')continue;
+   const hr=(t.radius||0.01)+0.04;
+   if(dist2(pr.x,pr.y,t.x,t.y)<hr*hr&&Math.hypot(pr.x-t.x,pr.y-t.y)<hr){
+    pr.dead=true;damageShip(t,pr.dmg,pr.owner);
+    spawnParticles(pr.x,pr.y,6,'#ffd75e',0.5,0.05,0.5);
+    break;
+   }
+  }
+  if(pr.dead)continue;
+  if(pr.owner==='player')for(const a of activeAst){
+   if(a.dead)continue;
+   if(Math.hypot(pr.x-a.x,pr.y-a.y)<a.size+0.02){pr.dead=true;hitAsteroid(a,pr.dmg*0.4);break;}
+  }
+ }
+ projectiles=projectiles.filter(p=>!p.dead);
+ // частицы
+ for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;}
+ particles=particles.filter(p=>p.life>0);
+ // контейнеры
+ for(const pod of pods){
+  pod.x+=pod.vx*dt;pod.y+=pod.vy*dt;pod.life-=dt;
+  const d=Math.hypot(pod.x-player.x,pod.y-player.y);
+  if(d<2&&d>0.001){pod.vx+=(player.x-pod.x)/d*0.02*dt*60;pod.vy+=(player.y-pod.y)/d*0.02*dt*60;}
+  if(d<0.8&&!player.dead){
+   if(cargoMass()+GOODB[pod.good].mass*pod.qty<=player.cargoCap){
+    player.cargo[pod.good]=(player.cargo[pod.good]||0)+pod.qty;
+    toast('+'+pod.qty+'т '+GOODB[pod.good].n,'ok',2);Snd.beep();pod.life=0;
+   }else if(pod.warned!==true){pod.warned=true;toast('Трюм полон!','warn',3);}
+  }
+ }
+ pods=pods.filter(p=>p.life>0);
+}
+function dist2(ax,ay,bx,by){const dx=bx-ax,dy=by-ay;return dx*dx+dy*dy;}
+/* ================= АВТОПИЛОТ ================= */
+let autopilot={mode:null,target:null,point:null};
+function apDesc(){
+ if(autopilot.mode==='goto')return 'курс → '+(autopilot.target?autopilot.target.name:'точка');
+ if(autopilot.mode==='orbit')return 'орбита '+autopilot.target.name;
+ if(autopilot.mode==='dock')return 'стыковка с '+autopilot.target.name;
+ return '';
+}
+function apTargetPos(){
+ if(autopilot.target)return{x:autopilot.target.x,y:autopilot.target.y,vx:autopilot.target.vx||0,vy:autopilot.target.vy||0,r:autopilot.target.radius||0.01};
+ return{x:autopilot.point.x,y:autopilot.point.y,vx:0,vy:0,r:0.5};
+}
+function apETA(){
+ const t=apTargetPos();const d=Math.hypot(t.x-player.x,t.y-player.y);
+ const vmax=Math.sqrt(2*player.thrust*d);
+ return d/Math.max(1,vmax)+vmax/player.thrust;
+}
+function autopilotAccel(dt){
+ const tm=player.thrust*(1+0.15*player.upgrades.engine)*player.sub.engine;
+ if(autopilot.mode==='orbit'){
+  const b=autopilot.target;const dx=player.x-b.x,dy=player.y-b.y;const r=Math.hypot(dx,dy)||1;
+  const vc=Math.sqrt(b.gm/r);
+  const sign=(dx*player.vy-dy*player.vx)>=0?1:-1;
+  const tvx=-dy/r*vc*sign+(b.vx||0),tvy=dx/r*vc*sign+(b.vy||0);
+  let ax=(tvx-player.vx),ay=(tvy-player.vy);const m=Math.hypot(ax,ay);
+  if(m<1e-5)return{ax:0,ay:0};
+  const a=Math.min(tm,m*0.5);return{ax:ax/m*a,ay:ay/m*a};
+ }
+ const t=apTargetPos();
+ let tx=t.x,ty=t.y;
+ const d=Math.hypot(tx-player.x,ty-player.y);
+ // упреждение для движущейся цели
+ if(autopilot.target&&d>10){const tt=d/Math.sqrt(2*player.thrust*d+1);tx+=t.vx*tt;ty+=t.vy*tt;}
+ const arriveR=autopilot.mode==='dock'?25:(t.r*3+2);
+ const vmax=Math.sqrt(2*tm*Math.max(0,d-arriveR*0.5))*0.9;
+ const ref=(autopilot.mode==='dock'&&autopilot.target)?autopilot.target:getRefFrame(player.x,player.y);
+ const rvx=player.vx-(ref?ref.vx:0),rvy=player.vy-(ref?ref.vy:0);
+ let dvx=(tx-player.x)/(d||1)*vmax-rvx,dvy=(ty-player.y)/(d||1)*vmax-rvy;
+ if(autopilot.mode==='dock'&&d<arriveR){dvx=t.vx-player.vx;dvy=t.vy-player.vy;}
+ const m=Math.hypot(dvx,dvy);
+ if(m<0.02){
+  if(autopilot.mode==='goto'&&d<arriveR){toast('Прибытие: '+(autopilot.target?autopilot.target.name:'точка'),'ok',3);cancelAutopilot();}
+  if(autopilot.mode==='dock'&&d<arriveR){requestDock(autopilot.target);}
+  return{ax:0,ay:0};
+ }
+ const a=Math.min(tm,m*0.8);
+ const ax=dvx/m*a,ay=dvy/m*a;
+ // доворот носа к тяге
+ const want=Math.atan2(ax,-ay);player.angle+=clamp(angDiff(player.angle,want),-0.3,0.3);
+ return{ax,ay};
+}
+function apDock(st){autopilot={mode:'dock',target:st,point:null};toast('Автопилот: стыковка с '+st.name,'ok',2);}
+function apOrbit(b){autopilot={mode:'orbit',target:b,point:null};toast('Автопилот: орбита '+b.name,'ok',3);}
+function cancelAutopilot(reason){if(autopilot.mode){autopilot={mode:null,target:null,point:null};if(reason)toast('Автопилот отключён: '+reason,'warn',2);}}
+/* ================= СТЫКОВКА ================= */
+function dockPoint(st){const a=st.rot;const r=st.radius*1.7;return{x:st.x+Math.cos(a)*r,y:st.y+Math.sin(a)*r};}
+function requestDock(st){
+ if(player.dockState!=='NONE'&&player.dockState!=='FLIGHT')return;
+ st=st||(ui.target&&ui.target.kind==='station'?ui.target:null);
+ if(!st){ // ближайшая
+  let bd=40;for(const s of sys.stations){const d=Math.hypot(s.x-player.x,s.y-player.y);if(d<bd){bd=d;st=s;}}
+ }
+ if(!st){toast('Нет станции в радиусе 40 км','warn',3);return;}
+ const d=Math.hypot(st.x-player.x,st.y-player.y);
+ const rv=Math.hypot(st.vx-player.vx,st.vy-player.vy);
+ if(d>40||rv>0.5){toast('Стыковка невозможна: '+(d>40?'дистанция '+fmtDist(d):'скорость '+fmtSpeed(rv)),'warn',3);return;}
+ player.dockState='REQUESTED';player.dockT=3;player.dockStation=st;
+ log('СТАНЦИЯ','Запрос стыковки: '+st.name,'#ce93d8');
+}
+function updateDocking(dt){
+ if(player.dockState==='REQUESTED'){
+  player.dockT-=dt;
+  const st=player.dockStation;const d=Math.hypot(st.x-player.x,st.y-player.y);
+  if(d>60){player.dockState='NONE';toast('Стыковка отменена: цель ушла','warn',3);return;}
+  if(player.dockT<=0){player.dockState='CLEARED';player.dockT=1;log('СТАНЦИЯ','Разрешение на стыковку получено','#7fe08a');Snd.dock();}
+ }else if(player.dockState==='CLEARED'){
+  player.dockT-=dt;if(player.dockT<=0){player.dockState='DOCKING';player.dockT=4;}
+  }else if(player.dockState==='DOCKING'){
+   player.dockT-=dt;
+   if(player.dockT<=0){
+    player.dockState='DOCKED';player.invuln=2;
+    log('СТАНЦИЯ','Стыковка завершена: '+player.dockStation.name,'#7fe08a');
+    toast('ЗАСТЫКОВАН: '+player.dockStation.name,'ok',4);Snd.dock();
+    onDocked();
+   }
+  }else if(player.dockState==='UNDOCKING'){
+   player.dockT-=dt;
+   if(player.dockT<=0){
+    const st=player.dockStation;
+    if(st){const dx=player.x-st.x,dy=player.y-st.y,d=Math.hypot(dx,dy)||1;
+     player.vx=st.vx+dx/d*0.08;player.vy=st.vy+dy/d*0.08;}
+    player.dockState='NONE';player.dockStation=null;player.invuln=3;
+    toast('Отстыковка завершена','ok',2);renderDrawer();
+   }
+  }
+}
+function onDocked(){
+ cancelAutopilot();
+ checkDeliveryMissions(player.dockStation);
+ saveGame(false);
+ if(!ui.tab)openTab('trade');else renderDrawer();
+}
+function undock(){
+ if(player.dockState!=='DOCKED')return;
+ const st=player.dockStation;
+ player.dockState='UNDOCKING';player.dockT=2;
+ log('СТАНЦИЯ','Отстыковка от '+st.name,'#ce93d8');
+}
+/* ================= КОРАБЛИ NPC ================= */
+let shipSeq=0;
+function spawnShip(type,x,y,opts={}){
+ const r=mulberry32(hash2(shipSeq++,Date.now()&0xffff,sys.seed));
+ const s={kind:'ship',id:'npc'+(shipSeq++),type,x,y,vx:opts.vx||0,vy:opts.vy||0,
+  angle:r()*TAU,angVel:0,radius:0.012,dead:false,thrVis:0,shieldFlash:0,shieldHitT:0,
+  hull:type==='police'?130:type==='trader'?80:70+((r()*40)|0),
+  shield:type==='police'?80:40,maxShield:type==='police'?80:40,
+  thrust:type==='police'?0.55:0.4,maxSpeed:type==='police'?14:9,maxTurn:1.3,
+  fireCd:0,aiT:0,state:'idle',route:null,target:null,fleeT:0,scanT:r()*60,
+  faction:type==='police'?sys.govName:type==='pirate'?'Вне закона':'Независимый',
+  hostile:false,name:'',cargoManifest:'',bountyId:null};
+ if(type==='trader'){s.name='Торговец «'+genName(r)+'»';const g=GOODS[(r()*8)|0];s.cargoManifest=GOODB[g.id].n+' ×'+(2+((r()*10)|0))+'т';}
+ if(type==='police'){s.name='Патруль '+sys.govName;s.cargoManifest='—';}
+ if(type==='pirate'){
+  s.name='Пират «'+PIRATE_NAMES[(r()*PIRATE_NAMES.length)|0]+'»';
+  const g=GOODS[(r()*GOODS.length)|0];s.cargoManifest=GOODB[g.id].n+' ×'+(1+((r()*6)|0))+'т';
+  if(bountyPending){s.bountyId=bountyPending.id;s.name=bountyPending.targetName;bountyPending=null;}
+ }
+ ships.push(s);return s;
+}
+function updateShipPhysics(s,dt){
+ const g=gravityAt(s.x,s.y);
+ s.vx+=g.ax*dt;s.vy+=g.ay*dt;
+ updateShipAI(s,dt);
+ s.x+=s.vx*dt;s.y+=s.vy*dt;
+ s.fireCd-=dt;s.shieldFlash=Math.max(0,s.shieldFlash-dt*2);s.shieldHitT-=dt;
+ if(s.shieldHitT<=0&&s.shield<s.maxShield)s.shield=Math.min(s.maxShield,s.shield+3*dt);
+ // столкновения
+ if(Math.hypot(s.x,s.y)<sys.star.radius){destroyShip(s,null);return;}
+ for(const p of sys.planets)if(Math.hypot(p.x-s.x,p.y-s.y)<p.radius+s.radius){destroyShip(s,null);return;}
+ // дальний despawn
+ const dp=Math.hypot(s.x-player.x,s.y-player.y);
+ if(dp>150000&&s.state!=='flee'&&s.target!==player) s.dead=true;
+}
+function steerShip(s,tx,ty,dt){
+ const dx=tx-s.x,dy=ty-s.y,d=Math.hypot(dx,dy)||1e-9;
+ const vDes=Math.min(s.maxSpeed,Math.sqrt(2*s.thrust*d*0.8));
+ let dvx=dx/d*vDes-s.vx,dvy=dy/d*vDes-s.vy;
+ const m=Math.hypot(dvx,dvy);
+ if(m>0.05){const a=Math.min(s.thrust,m*0.9);
+  s.vx+=dvx/m*a*dt;s.vy+=dvy/m*a*dt;s.thrVis=clamp(a/s.thrust,0.3,1);
+  const want=Math.atan2(dvx,-dvy);
+  s.angle+=clamp(angDiff(s.angle,want),-s.maxTurn*dt,s.maxTurn*dt);
+ }else s.thrVis*=0.9;
+}
+function updateShipAI(s,dt){
+ s.aiT-=dt;
+ const dp=Math.hypot(s.x-player.x,s.y-player.y);
+ if(s.type==='trader'){
+  if(!s.route){
+   const a=sys.stations[(Math.random()*sys.stations.length)|0];
+   let b=sys.stations[(Math.random()*sys.stations.length)|0];
+   if(b===a)b=sys.stations[(sys.stations.indexOf(a)+1)%sys.stations.length];
+   s.route={from:a,to:b};
+  }
+  const t=s.route.to;
+  if(s.state==='flee'){steerShip(s,s.x+(s.x-player.x),s.y+(s.y-player.y),dt);if(dp>8000)s.state='idle';}
+  else steerShip(s,t.x,t.y,dt);
+  const d=Math.hypot(t.x-s.x,t.y-s.y);
+  if(d<50){ // "торговля"
+   const g=GOODS[(Math.random()*8)|0];
+   t.market[g.id].mod=clamp(t.market[g.id].mod*(0.97+Math.random()*0.06),0.45,2.1);
+   let b=sys.stations[(Math.random()*sys.stations.length)|0];if(b===t)b=sys.stations[(sys.stations.indexOf(t)+1)%sys.stations.length];
+   s.route={from:t,to:b};
+  }
+ }else if(s.type==='police'){
+  s.hostile=game.wanted>=20;
+  if(s.hostile&&!player.dead&&player.dockState!=='DOCKED'){combatAI(s,player,dt);return;}
+  if(!s.patrol){s.patrol={st:sys.stations[(Math.random()*sys.stations.length)|0],a:Math.random()*TAU,r:300+Math.random()*700};}
+  s.patrol.a+=dt*0.02;
+  const px=s.patrol.st.x+Math.cos(s.patrol.a)*s.patrol.r,py=s.patrol.st.y+Math.sin(s.patrol.a)*s.patrol.r;
+  steerShip(s,px,py,dt);
+  s.scanT-=dt;
+  if(dp<120&&s.scanT<=0&&player.dockState==='NONE'&&!player.dead){
+   s.scanT=150;
+   log('ПОЛИЦИЯ','Сканирование вашего судна...','#ffd54f');
+   setTimeout(()=>{
+    const ill=Object.keys(player.cargo).filter(g=>!GOODB[g.id].legal(sys)&&player.cargo[g]>0);
+    if(ill.length&&game.wanted<20){
+     game.wanted+=ill.length*15;game.crimeT=game.time;
+     log('ПОЛИЦИЯ','Обнаружена контрабанда: '+ill.map(g=>GOODB[g.id].n).join(', ')+'! Вы в розыске.','#ff5f5f');
+     toast('⚠ Полиция обнаружила контрабанду! Розыск +'+(ill.length*15),'bad',5);Snd.alarm();
+    }else if(game.wanted<20)log('ПОЛИЦИЯ','Сканирование завершено. Нарушений нет.','#ffd54f');
+   },2500);
+  }
+ }else if(s.type==='pirate'){
+  if(s.hull<30){s.state='flee';s.hostile=false;}
+  if(s.state==='flee'){steerShip(s,s.x*1.02,s.y*1.02,dt);return;}
+  if(!s.target||s.target.dead||s.target.hull<=0){
+   s.aiT-=dt*3;
+   if(s.aiT<=0){
+    s.aiT=4;
+    const cands=[...ships.filter(x=>x.type==='trader'&&!x.dead&&Math.hypot(x.x-s.x,x.y-s.y)<4000)];
+    if(dp<3500&&!player.dead&&player.dockState==='NONE')cands.push(player);
+    s.target=cands.length?cands[(Math.random()*cands.length)|0]:null;
+    if(s.target===player)s.hostile=true;
+   }
+   steerShip(s,s.x+Math.cos(s.angle)*10,s.y+Math.sin(s.angle)*10,dt);
+   return;
+  }
+  combatAI(s,s.target,dt);
+ }
+}
+function combatAI(s,tgt,dt){
+ const d=Math.hypot(tgt.x-s.x,tgt.y-s.y);
+ const lt=leadTarget(s.x,s.y,tgt.x,tgt.y,tgt.vx,tgt.vy,12);
+ const aim=lt||{x:tgt.x,y:tgt.y};
+ // манёвр: держать дистанцию 40-90 км
+ let tx,ty;
+ if(d>90){tx=aim.x;ty=aim.y;}
+ else if(d<40){tx=s.x+(s.x-tgt.x);ty=s.y+(s.y-tgt.y);}
+ else{const perp=Math.atan2(tgt.y-s.y,tgt.x-s.x)+Math.PI/2;tx=tgt.x+Math.cos(perp)*60;ty=tgt.y+Math.sin(perp)*60;}
+ steerShip(s,tx,ty,dt);
+ // уклонение от снарядов
+ for(const pr of projectiles){
+  if(pr.owner===s.id)continue;
+  const pd=Math.hypot(pr.x-s.x,pr.y-s.y);
+  if(pd<8){const closing=(s.x-pr.x)*pr.vx+(s.y-pr.y)*pr.vy;
+   if(closing>0){s.vx+=-pr.vy/Math.hypot(pr.vx,pr.vy)*s.thrust*dt*2;s.vy+=pr.vx/Math.hypot(pr.vx,pr.vy)*s.thrust*dt*2;break;}}
+ }
+ const want=Math.atan2(aim.x-s.x,-(aim.y-s.y));
+ s.angle+=clamp(angDiff(s.angle,want),-s.maxTurn*dt,s.maxTurn*dt);
+ if(d<130&&Math.abs(angDiff(s.angle,want))<0.14&&s.fireCd<=0){
+  s.fireCd=0.8+Math.random()*0.6;
+  const f=forward(s.angle);
+  projectiles.push({x:s.x+f.y*0.02,y:s.y-f.x*0.02,vx:f.x*12+s.vx,vy:f.y*12+s.vy,life:11,dmg:7,owner:s.id,kind:'laser',angle:s.angle});
+  if(d<3000)Snd.laser();
+ }
+}
+function leadTarget(sx,sy,tx,ty,tvx,tvy,ps){
+ const dx=tx-sx,dy=ty-sy;
+ const a=tvx*tvx+tvy*tvy-ps*ps,b=2*(tvx*dx+tvy*dy),c=dx*dx+dy*dy;
+ if(Math.abs(a)<1e-9){if(Math.abs(b)<1e-9)return null;const t=-c/b;return t>0?{x:tx+tvx*t,y:ty+tvy*t,t}:null;}
+ const disc=b*b-4*a*c;if(disc<0)return null;
+ const sq=Math.sqrt(disc);let t=Infinity;
+ const t1=(-b+sq)/(2*a),t2=(-b-sq)/(2*a);
+ if(t1>0)t=t1;if(t2>0&&t2<t)t=t2;
+ if(!isFinite(t))return null;
+ return{x:tx+tvx*t,y:ty+tvy*t,t};
+}
+/* ================= УРОН / СМЕРТЬ ================= */
+function damageShip(s,dmg,owner,cause){
+ if(s.invuln>0||s.dead)return;
+ if(s.shield>0){
+  s.shield-=dmg;s.shieldFlash=1;s.shieldHitT=4;
+  if(s.shield<0){s.hull+=s.shield;s.shield=0;}
+ }else{
+  s.hull-=dmg;
+  if(s.isPlayer&&Math.random()<0.12&&dmg>4){
+   const k=['engine','weapon','shieldgen'][(Math.random()*3)|0];
+   s.sub[k]=Math.max(0.2,s.sub[k]-0.25);
+   log('КОРАБЛЬ','Повреждена подсистема: '+{engine:'двигатели',weapon:'оружие',shieldgen:'щитогенератор'}[k]+'!','#ff5f5f');
+   toast('⚠ Повреждение: '+{engine:'двигатели',weapon:'оружие',shieldgen:'щитогенератор'}[k],'bad',3);
+  }
+  spawnParticles(s.x,s.y,5,'#ffb454',0.4,0.03,0.6);
+ }
+ if(s.isPlayer){game.hurtFlash=Math.min(1,game.hurtFlash+dmg/40);if(game.settings.shake)game.shake=Math.min(12,game.shake+dmg/6);}
+ else if(owner==='player'){
+  if(s.type!=='pirate'&&game.wanted<99){
+   game.wanted+=dmg>15?12:4;game.crimeT=game.time;
+   if(game.wanted>=20&&game.wanted-dmg<20)toast('⚠ Вы атаковали мирное судно! Полиция в погоню!','bad',5);
+  }
+  s.hostile=true;if(s.type==='trader')s.state='flee';
+ }
+ if(s.hull<=0)destroyShip(s,owner,cause);
+}
+function destroyShip(s,owner,cause){
+ if(s.dead)return;s.dead=true;s.hull=0;
+ spawnExplosion(s.x,s.y,s.isPlayer?3:1.5);
+ Snd.explosion(s.isPlayer?2:1);
+ if(game.settings.shake&&!s.isPlayer&&Math.hypot(s.x-player.x,s.y-player.y)<200)game.shake=Math.min(14,game.shake+6);
+ // дроп
+ if(!s.isPlayer&&Math.random()<0.7){
+  const g=GOODS[(Math.random()*GOODS.length)|0];
+  pods.push({kind:'pod',id:'pod'+Math.random(),x:s.x,y:s.y,vx:s.vx*0.5,vy:s.vy*0.5,good:g.id,qty:1+((Math.random()*4)|0),life:600,radius:0.008,name:'Контейнер'});
+ }
+ if(s.isPlayer){
+  player.dead=true;player.deadT=4;
+  log('КОРАБЛЬ','Корабль уничтожен'+(cause?' ('+cause+')':'')+'. Страховка покроет новый корпус.','#ff5f5f');
+ }else{
+  ships=ships.filter(x=>x!==s);
+  if(owner==='player'){
+   log('БОЙ','Уничтожен: '+s.name,'#ffb454');
+   toast('Уничтожен: '+s.name,'ok',3);
+   if(s.type==='pirate'){
+    const bounty=missions.find(m=>m.type==='bounty'&&m.targetName===s.name&&m.status==='active');
+    if(bounty){
+     bounty.status='done';player.credits+=bounty.reward;
+     toast('МИССИЯ ВЫПОЛНЕНА: +'+bounty.reward+' кр','ok',5);Snd.dock();
+     log('МИССИЯ','Цель «'+s.name+'» уничтожена. Награда '+bounty.reward+' кр.','#7fe08a');
+     missions=missions.filter(m=>m!==bounty);
+    }
+   }
+   if(s.type==='trader')game.wanted=Math.min(99,game.wanted+25);
+  }
+ }
+}
+function spawnExplosion(x,y,big){
+ spawnParticles(x,y,(30*big)|0,'#ffb454',1.2,0.15,1.2);
+ spawnParticles(x,y,(20*big)|0,'#ff5f3f',0.9,0.1,1);
+ spawnParticles(x,y,(15*big)|0,'#888',0.5,0.06,2);
+ particles.push({x,y,vx:0,vy:0,life:0.5,maxLife:0.5,size:0.3*big,color:'#fff',ring:true});
+}
+function spawnParticles(x,y,n,color,spd,size,life){
+ for(let i=0;i<n;i++){
+  const a=Math.random()*TAU,v=Math.random()*spd;
+  particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:life*(0.5+Math.random()*0.5),maxLife:life,size:size*(0.5+Math.random()),color,ring:false});
+ }
+ if(particles.length>1500)particles.splice(0,particles.length-1500);
+}
+/* ================= ОРУЖИЕ ИГРОКА ================= */
+let fireCd=0;
+function playerCombat(dt){
+ fireCd-=dt;player.scanCd-=dt;
+ player.energy=Math.min(100,player.energy+(player.power==='weapons'?12:8)*dt);
+ if(player.dead||player.dockState==='DOCKED'||player.dockState==='DOCKING')return;
+ const f=forward(player.angle);
+  if(keys.KeyJ&&player.armed&&fireCd<=0&&player.energy>3.5){
+   fireCd=0.28*(player.sub.weapon<1?1.8:1)*(player.power==='weapons'?0.8:1);
+   player.energy-=3.5;
+   projectiles.push({x:player.x+f.x*0.02,y:player.y+f.y*0.02,vx:f.x*12+player.vx,vy:f.y*12+player.vy,life:12,dmg:7,owner:'player',kind:'laser',angle:player.angle});
+   Snd.laser();if(game.settings.shake)game.shake=Math.min(3,game.shake+0.6);
+  }
+  // горный лазер
+ if(player.mining&&player.energy>1){
+  let best=null,bd=3;
+  for(const a of activeAst){
+   if(a.dead)continue;
+   const d=Math.hypot(a.x-player.x,a.y-player.y);
+   if(d<bd){const dot=(f.x*(a.x-player.x)+f.y*(a.y-player.y))/d;if(dot>0.94){bd=d;best=a;}}
+  }
+  if(best){
+   player.energy-=6*dt;player.miningBeam={x:best.x,y:best.y};
+   hitAsteroid(best,25*dt);
+   if(Math.random()<0.3)spawnParticles(best.x,best.y,1,'#ffd75e',0.2,0.015,0.3);
+  }else player.miningBeam=null;
+ }else player.miningBeam=null;
+}
+function fireMissile(){
+ if(player.dead||player.dockState==='DOCKED')return;
+ if(player.missiles<=0){toast('Ракеты закончились','warn',2);return;}
+ if(!ui.target||ui.target.kind!=='ship'){toast('Нужна цель-корабль','warn',2);return;}
+ if(player.energy<5){toast('Недостаточно энергии','warn',2);return;}
+ player.missiles--;player.energy-=5;
+ const f=forward(player.angle);
+ projectiles.push({x:player.x,y:player.y,vx:f.x*2+player.vx,vy:f.y*2+player.vy,life:50,dmg:38,owner:'player',kind:'missile',target:ui.target,angle:player.angle});
+ Snd.missile();
+ log('БОЙ','Ракета выпущена по '+ui.target.name,'#ffb454');
+}
+/* ================= АСТЕРОИДЫ ================= */
+function updateAsteroids(){
+ activeAst=[];
+ const pr=Math.hypot(player.x,player.y);
+ const pa=Math.atan2(player.y,player.x);
+ for(const b of sys.belts){
+  if(Math.abs(pr-b.r0)>b.spread+3000)continue;
+  for(let i=0;i<b.asteroids.length;i++){
+   const a=b.asteroids[i];
+   const ang=a.a+a.wm*game.time;
+   let ad=Math.abs(ang-pa);ad=Math.min(ad,TAU-ad);
+   if(ad>0.06&&Math.hypot(a.r-pr)>2500)continue;
+   const key=b.id+':'+i;
+   if(destroyedAst.has(key))continue;
+   const x=Math.cos(ang)*a.r,y=Math.sin(ang)*a.r;
+   if(dist2(x,y,player.x,player.y)>2500*2500)continue;
+   const hp=astHp.get(key);
+   activeAst.push({kind:'asteroid',id:key,x,y,vx:-Math.sin(ang)*a.r*b.w,vy:Math.cos(ang)*a.r*b.w,
+    size:a.size,radius:a.size,comp:a.comp,rot:a.a+a.rotSpd*game.time,seedPt:a.seedPt,
+    hp:hp===undefined?a.size*500:hp,name:'Астероид'});
+   if(activeAst.length>140)return;
+  }
+ }
+}
+function hitAsteroid(a,dmg){
+ a.hp-=dmg;astHp.set(a.id,a.hp);
+ if(a.hp<=0){
+  a.dead=true;destroyedAst.add(a.id);
+  spawnExplosion(a.x,a.y,Math.min(1.5,a.size*8));
+  Snd.explosion(0.4);
+  const goodMap={iron:'metals',silicate:'minerals',carbon:'minerals',gold:'luxuries',ice:'hydrogen'};
+  const n=2+((Math.random()*3)|0);
+  for(let i=0;i<n;i++)pods.push({kind:'pod',id:'pod'+Math.random(),x:a.x+(Math.random()-0.5)*0.1,y:a.y+(Math.random()-0.5)*0.1,
+   vx:(Math.random()-0.5)*0.1,vy:(Math.random()-0.5)*0.1,good:goodMap[a.comp],qty:1+((Math.random()*2)|0),life:400,radius:0.006,name:'Контейнер'});
+  log('ДОБЫЧА','Астероид разрушен: выпало '+n+' контейнеров '+astCompName(a.comp),'#8d6e63');
+ }
+}
+/* ================= ЭКОНОМИКА ================= */
+function cargoMass(){
+ let m=0;for(const[g,q]of Object.entries(player.cargo))m+=(GOODB[g]?GOODB[g].mass:1)*q;
+ for(const mc of player.missionCargo)m+=mc.qty;
+ return m;
+}
+function stationPrice(st,g,dir){const p=GOODB[g].base*st.market[g].mod;return dir==='buy'?p*1.06:p*0.94;}
+function buyGood(g,q){
+ const st=player.dockStation;if(!st)return;
+ const cost=stationPrice(st,g,'buy')*q;
+ if(player.credits<cost||cargoMass()+GOODB[g].mass*q>player.cargoCap)return;
+ player.credits-=cost;player.cargo[g]=(player.cargo[g]||0)+q;
+ st.market[g].mod=clamp(st.market[g].mod*(1+0.012*q),0.45,2.1);
+ log('ТОРГОВЛЯ','Куплено: '+GOODB[g].n+' ×'+q+' за '+cost.toFixed(0)+' кр','#7fd4ff');Snd.click();
+}
+function sellGood(g,q){
+ const st=player.dockStation;if(!st)return;
+ q=Math.min(q,player.cargo[g]||0);if(q<=0)return;
+ const gain=stationPrice(st,g,'sell')*q;
+ player.credits+=gain;player.cargo[g]-=q;if(player.cargo[g]<=0)delete player.cargo[g];
+ st.market[g].mod=clamp(st.market[g].mod*(1-0.012*q),0.45,2.1);
+ log('ТОРГОВЛЯ','Продано: '+GOODB[g].n+' ×'+q+' за '+gain.toFixed(0)+' кр','#7fe08a');Snd.beep();
+}
+function jettison(id){
+ if(id[0]==='m'){const mid=+id.slice(1);const m=missions.find(x=>x.id===mid);
+  if(m){missions=missions.filter(x=>x!==m);player.missionCargo=player.missionCargo.filter(mc=>mc.id!==mid);
+   log('МИССИЯ','Контракт «'+m.title+'» провален — груз выброшен.','#ff5f5f');toast('Миссия провалена','bad',3);}
+  return;}
+ const q=player.cargo[id]||0;if(q<=0)return;
+ delete player.cargo[id];
+ pods.push({kind:'pod',id:'pod'+Math.random(),x:player.x,y:player.y,vx:player.vx,vy:player.vy,good:id,qty:q,life:300,radius:0.008,name:'Контейнер'});
+ toast('Выброшено: '+GOODB[id].n+' ×'+q,'warn',2);
+}
+function refuelCost(){return (100-player.fuel)*1.2;}
+function refuel(){const st=player.dockStation;if(!st)return;const c=refuelCost();
+ if(player.credits<c)return;player.credits-=c;player.fuel=100;log('СТАНЦИЯ','Заправка: −'+c.toFixed(0)+' кр','#7fd4ff');}
+function repairCost(){return (100-player.hull)*8+(player.maxShield-player.shield)*2+((3-player.sub.engine-player.sub.weapon-player.sub.shieldgen)*150);}
+function repairAll(){const st=player.dockStation;if(!st)return;const c=repairCost();
+ if(player.credits<c||c<=0)return;player.credits-=c;player.hull=100;player.shield=player.maxShield;player.sub={engine:1,weapon:1,shieldgen:1};
+ log('СТАНЦИЯ','Ремонт завершён: −'+c.toFixed(0)+' кр','#7fe08a');toast('Корабль отремонтирован','ok',3);}
+function buyMissile(){if(player.credits<150)return;player.credits-=150;player.missiles++;}
+function buyUpgrade(k){
+ const cost={engine:800,cargo:1200,shield:1000}[k]*(player.upgrades[k]+1);
+ if(player.credits<cost||player.upgrades[k]>=3)return;
+ player.credits-=cost;player.upgrades[k]++;
+ if(k==='cargo')player.cargoCap+=8;
+ if(k==='shield'){player.maxShield+=25;player.shield=player.maxShield;}
+ toast('Установлено: '+{engine:'двигатель',cargo:'трюм',shield:'щиты'}[k]+' ур.'+player.upgrades[k],'ok',3);
+}
+function payFine(){if(player.credits<game.wanted*50)return;
+ player.credits-=game.wanted*50;log('СТАНЦИЯ','Штраф оплачен: −'+(game.wanted*50)+' кр. Розыск снят.','#7fe08a');
+ game.wanted=0;toast('Розыск снят','ok',3);}
+/* ================= МИССИИ ================= */
+let missionSeq=1;
+function getStationMissions(st){
+ if(!st)return[];
+ const day=Math.floor(game.time/86400);
+ if(st._mDay!==day||!st._missions){
+  const r=mulberry32(hash2(hashStr(st.id),day,game.galaxySeed));
+  const list=[];const n=2+((r()*2)|0);
+  for(let i=0;i<n;i++){
+   const roll=r();
+   if(roll<0.65){
+    const g=GOODS[(r()*8)|0];const qty=2+((r()*9)|0);
+    const dest=sys.stations.filter(s=>s!==st)[(r()*(sys.stations.length-1))|0]||st;
+    const reward=Math.round(qty*g.base*1.6+300+r()*400);
+    list.push({idx:i,type:'delivery',icon:'📦',title:'Доставка: '+GOODB[g.id].n+' ×'+qty+'т',
+     desc:'→ '+dest.name,destId:dest.id,destName:dest.name,good:g.id,qty,reward,
+     deadline:game.time+3600*8+r()*3600*20});
+   }else{
+    const nm='Пират «'+PIRATE_NAMES[(r()*PIRATE_NAMES.length)|0]+'»';
+    const reward=800+((r()*2700)|0);
+    list.push({idx:i,type:'bounty',icon:'💀',title:'Охота: '+nm,desc:'уничтожить пирата в системе',
+     targetName:nm,reward,deadline:game.time+86400});
+   }
+  }
+  st._missions=list;st._mDay=day;
+ }
+ return st._missions.filter(m=>!missions.find(x=>x.srcKey===st.id+':'+m.idx));
+}
+function acceptMission(idx){
+ const st=player.dockStation;if(!st)return;
+ const m=getStationMissions(st).find(x=>x.idx===idx);if(!m)return;
+ const id=missionSeq++;
+ const nm={...m,id,srcKey:st.id+':'+idx,status:'active'};
+ if(m.type==='delivery'){
+  if(cargoMass()+m.qty>player.cargoCap){toast('Недостаточно места в трюме','warn',3);return;}
+  player.missionCargo.push({id,qty:m.qty,destId:m.destId,destName:m.destName});
+ }else{
+  bountyPending={id,targetName:m.targetName};
+ }
+ missions.push(nm);
+ log('МИССИЯ','Принят контракт: '+m.title+' ('+m.reward+' кр)','#7fe08a');
+ toast('Контракт принят: '+m.title,'ok',3);
+}
+function abandonMission(id){
+ const m=missions.find(x=>x.id===id);if(!m)return;
+ missions=missions.filter(x=>x!==m);
+ player.missionCargo=player.missionCargo.filter(mc=>mc.id!==id);
+ log('МИССИЯ','Контракт расторгнут: '+m.title,'#ffb454');
+}
+function checkDeliveryMissions(st){
+ for(const m of [...missions]){
+  if(m.type==='delivery'&&m.destId===st.id&&m.status==='active'){
+   player.missionCargo=player.missionCargo.filter(mc=>mc.id!==m.id);
+   player.credits+=m.reward;
+   missions=missions.filter(x=>x!==m);
+   log('МИССИЯ','Доставка завершена: +'+m.reward+' кр','#7fe08a');
+   toast('МИССИЯ ВЫПОЛНЕНА: +'+m.reward+' кр','ok',5);Snd.dock();
+  }
+ }
+}
+/* ================= ОБЩЕНИЕ ================= */
+function hailTarget(){
+ const o=ui.target;
+ if(!o||!(o.kind==='ship'||o.kind==='station')){toast('Некого вызывать','warn',2);return;}
+ const pool=o.kind==='station'?HAILS.station:HAILS[o.type]||HAILS.trader;
+ const msg=pool[(Math.random()*pool.length)|0];
+ log(o.kind==='station'?'СТАНЦИЯ':shipTypeName(o.type).toUpperCase(),(o.name?o.name+': ':'')+msg,objFactionColor(o));
+ toast('['+(o.name||'')+'] '+msg,'',4);Snd.beep();
+}
+function scanTarget(){
+ const o=ui.target;
+ if(!o||o.kind!=='ship'){toast('Цель для сканирования: корабль','warn',2);return;}
+ if(player.scanCd>0){toast('Сканер перезаряжается...','warn',2);return;}
+ const d=Math.hypot(o.x-player.x,o.y-player.y);
+ if(d>80){toast('Слишком далеко для сканирования ('+fmtDist(d)+')','warn',2);return;}
+ player.scanCd=5;
+ ui.scanned.add(o.id);
+ log('СКАНЕР',o.name+' — '+shipTypeName(o.type)+', груз: '+o.cargoManifest,'#7fd4ff');
+ toast('Скан: '+o.cargoManifest,'',4);Snd.beep();
+ if(o.type==='pirate')o.hostile=true;
+}
+/* ================= СПАВН NPC ================= */
+let spawnT=0;
+function updateSpawning(dt){
+ spawnT-=dt;if(spawnT>0)return;spawnT=4;
+ const maxShips=5+Math.round(sys.security*3);
+ if(ships.length>=maxShips)return;
+ let type;const roll=Math.random();
+ if(game.wanted>=20&&roll<0.5)type='police';
+ else if(roll<0.5)type='trader';
+ else if(roll<0.5+0.35*(1-sys.security))type='pirate';
+ else if(sys.security>0.4)type='police';
+ else type='trader';
+ // точка спавна: у станции или у пояса, подальше от игрока
+ let x,y,vx=0,vy=0;
+ for(let tries=0;tries<8;tries++){
+  if(Math.random()<0.6){
+   const st=sys.stations[(Math.random()*sys.stations.length)|0];
+   const a=Math.random()*TAU,r=1000+Math.random()*4000;
+   x=st.x+Math.cos(a)*r;y=st.y+Math.sin(a)*r;
+  }else{
+   const b=sys.belts.length?sys.belts[(Math.random()*sys.belts.length)|0]:null;
+   if(!b){x=(Math.random()-0.5)*2e6;y=(Math.random()-0.5)*2e6;}
+   else{const a=Math.random()*TAU,r=b.r0+(Math.random()-0.5)*b.spread*2;x=Math.cos(a)*r;y=Math.sin(a)*r;
+    const w=Math.sqrt(sys.star.gm/(r*r*r));vx=-Math.sin(a)*r*w;vy=Math.cos(a)*r*w;}
+  }
+  if(Math.hypot(x-player.x,y-player.y)>4000)break;
+ }
+ spawnShip(type,x,y,{vx,vy});
+}
+/* ================= ГИПЕРПРЫЖОК / СОХРАНЕНИЕ ================= */
+function startJump(id){
+ if(game.state!=='FLIGHT'||player.dockState!=='NONE')return;
+ const n=game.neighbors.find(x=>x.id===id);if(!n)return;
+ const cost=Math.round(n.dist*4.5);
+ if(player.fuel<cost){toast('Недостаточно топлива','warn',3);return;}
+ player.fuel-=cost;
+ game.hyperTarget=n;game.hyperT=5;game.state='HYPERSPACE';
+ cancelAutopilot();
+ log('КОРАБЛЬ','Гиперпрыжок: '+n.id.split('>').pop().toUpperCase()+' ('+n.dist.toFixed(1)+' св.лет)','#7fd4ff');
+ toast('ЗАРЯДКА ГИПЕРПРИВОДА — 5 сек...','warn',5);Snd.alarm();
+ saveGame(false);
+}
+function updateHyperspace(dt){
+ if(game.state!=='HYPERSPACE')return;
+ game.hyperT-=dt;
+ if(game.hyperT<=0){
+  const n=game.hyperTarget;
+  game.parentId=game.systemId;game.parentDist=n.dist;
+  game.systemId=n.id;
+  if(!game.visited.includes(game.systemId))game.visited.push(game.systemId);
+  loadSystem();
+  const a=Math.random()*TAU,r=sys.radius*0.7;
+  player.x=Math.cos(a)*r;player.y=Math.sin(a)*r;player.vx=0;player.vy=0;
+  game.state='FLIGHT';game.hyperTarget=null;
+  toast('ПРИБЫТИЕ: '+sys.name.toUpperCase(),'ok',5);Snd.dock();
+  log('КОРАБЛЬ','Прибытие в систему '+sys.name,'#7fd4ff');
+  saveGame(false);
+ }
+}
+function saveGame(manual){
+ try{
+  const mods={};for(const s of sys.stations){mods[s.id]={};for(const g of GOODS)mods[s.id][g.id]=s.market[g].mod;}
+  const data={v:1,galaxySeed:game.galaxySeed,systemId:game.systemId,parentId:game.parentId,parentDist:game.parentDist,
+   visited:game.visited,time:game.time,tsIdx:game.tsIdx,wanted:game.wanted,
+   player:{x:player.x,y:player.y,vx:player.vx,vy:player.vy,angle:player.angle,fuel:player.fuel,credits:player.credits,
+    cargo:player.cargo,missionCargo:player.missionCargo,cargoCap:player.cargoCap,missiles:player.missiles,
+    hull:player.hull,shield:player.shield,upgrades:player.upgrades,sub:player.sub,docked:player.dockState==='DOCKED'?player.dockStation.id:null},
+   missions,mods,settings:game.settings,log:logArr.slice(-40)};
+  localStorage.setItem('frontier2d_save',JSON.stringify(data));
+  if(manual)toast('Игра сохранена','ok',2);
+ }catch(e){}
+}
+function loadGame(){
+ try{
+  const raw=localStorage.getItem('frontier2d_save');if(!raw)return false;
+  const d=JSON.parse(raw);
+  game.galaxySeed=d.galaxySeed;game.systemId=d.systemId;game.parentId=d.parentId;game.parentDist=d.parentDist||0;
+  game.visited=d.visited||[];game.time=d.time||0;game.tsIdx=d.tsIdx||0;game.timeScale=game.TS[game.tsIdx];
+  game.wanted=d.wanted||0;if(d.settings)Object.assign(game.settings,d.settings);
+  loadSystem();
+  const p=d.player;
+  Object.assign(player,{x:p.x,y:p.y,vx:p.vx,vy:p.vy,angle:p.angle,fuel:p.fuel,credits:p.credits,
+   cargo:p.cargo||{},missionCargo:p.missionCargo||[],cargoCap:p.cargoCap,missiles:p.missiles,
+   hull:p.hull,shield:p.shield,upgrades:p.upgrades||{engine:0,cargo:0,shield:0},sub:p.sub||{engine:1,weapon:1,shieldgen:1}});
+  if(p.docked){const st=sys.stations.find(s=>s.id===p.docked);
+   if(st){player.dockState='DOCKED';player.dockStation=st;const dp=dockPoint(st);player.x=dp.x;player.y=dp.y;}}
+  else player.dockState='NONE';
+  missions=d.missions||[];logArr=d.log||[];
+  if(d.mods)for(const s of sys.stations)if(d.mods[s.id])for(const g of GOODS)if(d.mods[s.id][g.id])s.market[g.id].mod=d.mods[s.id][g.id];
+  camera.x=player.x;camera.y=player.y;
+  return true;
+ }catch(e){return false;}
+}
+function newGame(){
+ localStorage.removeItem('frontier2d_save');
+ game.galaxySeed=(Math.random()*0xffffffff)|0;
+ game.systemId='ORIGIN-'+((Math.random()*900+100)|0);
+ game.parentId=null;game.parentDist=0;game.visited=[game.systemId];
+ game.time=0;game.wanted=0;game.tsIdx=0;game.timeScale=1;
+ loadSystem();
+ Object.assign(player,{x:0,y:0,vx:0,vy:0,angle:0,angVel:0,hull:100,shield:100,fuel:100,credits:5000,
+  cargo:{},missionCargo:[],cargoCap:20,missiles:4,upgrades:{engine:0,cargo:0,shield:0},
+  sub:{engine:1,weapon:1,shieldgen:1},dead:false,dockState:'NONE',dockStation:null,energy:100});
+ const st=sys.mainStation;player.dockState='DOCKED';player.dockStation=st;
+ const dp=dockPoint(st);player.x=dp.x;player.y=dp.y;player.vx=st.vx;player.vy=st.vy;
+ ships=[];projectiles=[];pods=[];particles=[];missions=[];logArr=[];
+ destroyedAst.clear();astHp.clear();
+ camera.x=player.x;camera.y=player.y;camera.scale=camera.minScale*1.02;
+ log('КОРАБЛЬ','Новая галактика. Добро пожаловать, капитан!','#7fe08a');
+ toast('Новая игра: система '+sys.name,'ok',4);
+ saveGame(false);
+}
+function loadSystem(){
+ sys=generateSystem(game.systemId,game.galaxySeed);
+ game.neighbors=getNeighbors(game.systemId,game.galaxySeed,game.parentId,game.parentDist);
+ ships=[];projectiles=[];pods=[];particles=[];activeAst=[];
+ destroyedAst.clear();astHp.clear();spriteCache.clear();
+ ui.target=null;ui.scanned.clear();
+ computeZoomLimits();
+}
+/* ================= СМЕРТЬ / РЕСПАУН ================= */
+function updateDeath(dt){
+ if(!player.dead)return;
+ player.deadT-=dt;
+ if(player.deadT<=0){
+  player.dead=false;player.hull=100;player.shield=player.maxShield;player.fuel=Math.max(50,player.fuel);
+  player.cargo={};player.missionCargo=[];
+  missions=missions.filter(m=>m.type!=='delivery');
+  player.credits=Math.round(player.credits*0.85);
+  game.wanted=0;
+  const st=sys.mainStation;
+  player.dockState='DOCKED';player.dockStation=st;
+  const dp=dockPoint(st);player.x=dp.x;player.y=dp.y;player.vx=st.vx;player.vy=st.vy;player.invuln=5;
+  camera.x=player.x;camera.y=player.y;
+  toast('Страховая компания восстановила корабль. Груз потерян (−15% кредитов).','warn',6);
+  log('КОРАБЛЬ','Новый корпус выдан страховой компанией.','#ffb454');
+ }
+}
+/* ================= РЕНДЕР: СПРАЙТЫ ================= */
+function planetSprite(p,size){
+ const key='p:'+p.id+':'+size;
+ const c=cacheGet(key);if(c)return c;
+ const cv=document.createElement('canvas');cv.width=cv.height=size;
+ const g=cv.getContext('2d');
+ const R=size/2-1,cx=size/2;
+ const img=g.createImageData(size,size);const d=img.data;
+ const noise=makeNoise2D((p.seedOff*1000)|0);
+ const pal=p.palette[0];
+ const gas=p.type==='gas_warm'||p.type==='gas_cold';
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const dx=(x-cx)/R,dy=(y-cx)/R;const r2=dx*dx+dy*dy;
+  if(r2>1)continue;
+  const i=(y*size+x)*4;let col;
+  if(gas){
+   const band=Math.sin(dy*9+p.seedOff)+noise(dx*1.5,dy*4)*1.2;
+   const idx=clamp(Math.floor((band+2)/4*pal.length),0,pal.length-1);
+   col=pal[idx];
+   const spot=noise(dx*3+7,dy*3);
+   if(spot>0.72&&Math.abs(dy)<0.5)col=p.palette[1][0];
+  }else{
+   const n=noise(dx*2.2+p.seedOff,dy*2.2)*0.65+noise(dx*5,dy*5)*0.35;
+   if(p.type==='terran'){
+    if(n>0.08)col=n>0.4?pal[3]:pal[2];else col=n>-0.1?pal[1]:pal[0];
+    if(Math.abs(dy)>0.82-n*0.1)col='#eef7fc';
+   }else if(p.type==='hot'){
+    col=n>0.45?'#ff8c42':pal[clamp(Math.floor((n+1)/2*3),0,2)];
+   }else{
+    col=pal[clamp(Math.floor((n+1)/2*pal.length),0,pal.length-1)];
+   }
+  }
+  const rgb=hex2rgb(col);
+  const shade=gas?1:0.75+0.25*Math.sqrt(1-r2);
+  d[i]=rgb[0]*shade;d[i+1]=rgb[1]*shade;d[i+2]=rgb[2]*shade;d[i+3]=255;
+ }
+ g.putImageData(img,0,0);
+ if(!gas){
+  const rr=mulberry32((p.seedOff*777)|0);
+  const nc=4+((rr()*10)|0);
+  for(let k=0;k<nc;k++){
+   const a=rr()*TAU,cr=rr()*0.75,px=cx+Math.cos(a)*cr*R,py=cx+Math.sin(a)*cr*R,rs=(0.03+rr()*0.09)*R;
+   g.fillStyle='rgba(0,0,0,0.22)';g.beginPath();g.arc(px,py,rs,0,TAU);g.fill();
+   g.strokeStyle='rgba(255,255,255,0.12)';g.lineWidth=1;g.beginPath();g.arc(px,py,rs,Math.PI*0.9,Math.PI*1.7);g.stroke();
+  }
+  if(p.type==='terran'){
+   g.fillStyle='rgba(255,255,255,0.35)';
+   for(let k=0;k<7;k++){const a=rr()*TAU,cr=rr()*0.8;
+    g.beginPath();g.ellipse(cx+Math.cos(a)*cr*R,cx+Math.sin(a)*cr*R,(0.1+rr()*0.2)*R,(0.04+rr()*0.08)*R,a,0,TAU);g.fill();}
+  }
+ }
+ if(p.atm!=='нет'){
+  g.strokeStyle=p.type==='terran'?'rgba(120,180,255,0.5)':p.type==='hot'?'rgba(255,160,80,0.35)':'rgba(180,220,255,0.3)';
+  g.lineWidth=Math.max(1.5,size*0.02);
+  g.beginPath();g.arc(cx,cx,R-1,0,TAU);g.stroke();
+ }
+ cacheSet(key,cv);return cv;
+}
+function hex2rgb(h){const n=parseInt(h.slice(1),16);return[(n>>16)&255,(n>>8)&255,n&255];}
+function stationSprite(st,size){
+ const key='s:'+st.id+':'+size;
+ const c=cacheGet(key);if(c)return c;
+ const cv=document.createElement('canvas');cv.width=cv.height=size;
+ const g=cv.getContext('2d');const cx=size/2,R=size/2-3;
+ g.strokeStyle='#8fa8c0';g.lineWidth=R*0.14;
+ g.beginPath();g.arc(cx,cx,R*0.72,0,TAU);g.stroke();
+ g.strokeStyle='#5a7590';g.lineWidth=R*0.08;
+ for(let i=0;i<4;i++){const a=i*Math.PI/2;
+  g.beginPath();g.moveTo(cx+Math.cos(a)*R*0.2,cx+Math.sin(a)*R*0.2);g.lineTo(cx+Math.cos(a)*R*0.72,cx+Math.sin(a)*R*0.72);g.stroke();}
+ g.fillStyle='#c0d4e8';g.beginPath();g.arc(cx,cx,R*0.22,0,TAU);g.fill();
+ g.fillStyle='#3fa9e0';g.beginPath();g.arc(cx,cx,R*0.1,0,TAU);g.fill();
+ g.fillStyle='#2a4a60';
+ g.fillRect(cx-R*0.95,cx-R*0.06,R*0.3,R*0.12);g.fillRect(cx+R*0.65,cx-R*0.06,R*0.3,R*0.12);
+ g.fillStyle='#ffd54f';
+ for(let i=0;i<6;i++){const a=i/6*TAU;g.beginPath();g.arc(cx+Math.cos(a)*R*0.72,cx+Math.sin(a)*R*0.72,R*0.05,0,TAU);g.fill();}
+ cacheSet(key,cv);return cv;
+}
+/* ================= РЕНДЕР ================= */
+let bgStars=null;
+function makeBgStars(){
+ bgStars=[];const r=mulberry32(hashStr('bg'+game.galaxySeed));
+ for(let layer=0;layer<3;layer++){
+  const n=[140,90,50][layer];
+  for(let i=0;i<n;i++)bgStars.push({x:r()*2000,y:r()*2000,layer,s:0.5+r()*1.6,b:0.3+r()*0.7,
+   c:r()<0.15?'#aac4ff':r()<0.3?'#ffd9aa':'#ffffff'});
+ }
+}
+function drawBackground(){
+ ctx.fillStyle='#020409';ctx.fillRect(0,0,W,H);
+ if(!bgStars)makeBgStars();
+ const par=[0.05,0.15,0.35];
+ for(const s of bgStars){
+  const px=((s.x-camera.x*camera.scale*par[s.layer])%2000+2000)%2000;
+  const py=((s.y-camera.y*camera.scale*par[s.layer])%2000+2000)%2000;
+  const sx=px/2000*W*1.4-W*0.2,sy=py/2000*H*1.4-H*0.2;
+  if(sx<-5||sx>W+5||sy<-5||sy>H+5)continue;
+  ctx.globalAlpha=s.b*(0.5+0.5*Math.sin(game.time*2+s.x));
+  ctx.fillStyle=s.c;ctx.fillRect(sx,sy,s.s,s.s);
+ }
+ ctx.globalAlpha=1;
+}
+function drawGrid(){
+ if(!game.settings.grid)return;
+ const step=niceNum(120/camera.scale);
+ ctx.strokeStyle='rgba(63,169,224,0.08)';ctx.lineWidth=1;
+ const x0=camera.x-W/2/camera.scale,x1=camera.x+W/2/camera.scale;
+ const y0=camera.y-H/2/camera.scale,y1=camera.y+H/2/camera.scale;
+ ctx.beginPath();
+ for(let x=Math.floor(x0/step)*step;x<x1;x+=step){const p=camera.w2s(x,0);ctx.moveTo(p.x,0);ctx.lineTo(p.x,H);}
+ for(let y=Math.floor(y0/step)*step;y<y1;y+=step){const p=camera.w2s(0,y);ctx.moveTo(0,p.y);ctx.lineTo(W,p.y);}
+ ctx.stroke();
+}
+function drawOrbits(){
+ if(!game.settings.orbits)return;
+ ctx.lineWidth=1;
+ const sp=camera.w2s(0,0);
+ for(const p of sys.planets){
+  const sr=p.orbit*camera.scale;
+  if(sr<6)continue;
+  if(sp.x<-sr-50||sp.x>W+sr+50||sp.y<-sr-50||sp.y>H+sr+50)continue;
+  ctx.strokeStyle=ui.target===p?'rgba(127,212,255,0.4)':'rgba(127,212,255,0.13)';
+  ctx.beginPath();ctx.arc(sp.x,sp.y,sr,0,TAU);ctx.stroke();
+ }
+ if(camera.scale>1e-4)for(const s of sys.stations){
+  if(!s.parent)continue;
+  const pp=camera.w2s(s.parent.x,s.parent.y);const sr=s.orbit*camera.scale;
+  if(sr<5||pp.x<-sr-50||pp.x>W+sr+50||pp.y<-sr-50||pp.y>H+sr+50)continue;
+  ctx.strokeStyle='rgba(206,147,216,0.18)';
+  ctx.beginPath();ctx.arc(pp.x,pp.y,sr,0,TAU);ctx.stroke();
+ }
+}
+function drawBelts(){
+ for(const b of sys.belts){
+  const sp=camera.w2s(0,0);
+  for(const pt of b.points){
+   const ang=pt.a+pt.w*game.time;
+   const wx=Math.cos(ang)*pt.r,wy=Math.sin(ang)*pt.r;
+   const sx=(wx-camera.x)*camera.scale+W/2,sy=(wy-camera.y)*camera.scale+H/2;
+   if(sx<-2||sx>W+2||sy<-2||sy>H+2)continue;
+   const s=clamp(pt.s*camera.scale*8,0.6,2.2);
+   ctx.fillStyle=pt.sh<0.3?'rgba(141,110,99,0.5)':'rgba(110,100,90,0.4)';
+   ctx.fillRect(sx,sy,s,s);
+  }
+ }
+}
+function drawStar(){
+ const st=sys.star;const p=camera.w2s(st.x,st.y);
+ const sr=st.radius*camera.scale;
+ const glowR=Math.max(sr*1.8,sr+60,30);
+ if(p.x<-glowR||p.x>W+glowR||p.y<-glowR||p.y>H+glowR)return;
+ const flick=1+Math.sin(game.time*3)*0.02;
+ let g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,glowR*flick);
+ g.addColorStop(0,'rgba(255,255,255,0.95)');
+ g.addColorStop(clamp(sr/glowR,0.02,0.6),st.color);
+ g.addColorStop(1,'rgba(255,180,80,0)');
+ ctx.fillStyle=g;
+ ctx.beginPath();ctx.arc(p.x,p.y,glowR*flick,0,TAU);ctx.fill();
+ if(sr>3){
+  g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,sr);
+  g.addColorStop(0,'#ffffff');g.addColorStop(0.75,st.color);g.addColorStop(1,st.color+'88');
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.x,p.y,sr,0,TAU);ctx.fill();
+ }
+}
+function drawPlanets(){
+ for(const p of sys.planets){
+  const sp=camera.w2s(p.x,p.y);
+  const sr=p.radius*camera.scale;
+  const m=sr+80;
+  if(sp.x<-m||sp.x>W+m||sp.y<-m||sp.y>H+m)continue;
+  if(sr<1.2){
+   ctx.fillStyle=p.palette[0][1];
+   ctx.fillRect(sp.x-1.5,sp.y-1.5,3,3);
+  }else{
+   const buckets=[16,32,64,128,256];
+   let bs=256;for(const b of buckets)if(sr*2<=b*1.3){bs=b;break;}
+   const spr=planetSprite(p,bs);
+   if(p.rings&&sr>4){
+    ctx.save();ctx.translate(sp.x,sp.y);ctx.rotate(p.ringTilt);
+    ctx.strokeStyle='rgba(200,190,170,0.4)';ctx.lineWidth=Math.max(1,sr*0.12);
+    ctx.beginPath();ctx.ellipse(0,0,sr*1.7,sr*0.5,0,0,TAU);ctx.stroke();
+    ctx.restore();
+   }
+   ctx.drawImage(spr,sp.x-sr,sp.y-sr,sr*2,sr*2);
+   // терминатор
+   if(sr>6){
+    const a=Math.atan2(p.y-0,p.x-0); // от звезды
+    const gx=Math.cos(a),gy=Math.sin(a);
+    const g=ctx.createLinearGradient(sp.x-gx*sr,sp.y-gy*sr,sp.x+gx*sr,sp.y+gy*sr);
+    g.addColorStop(0,'rgba(2,4,12,0)');g.addColorStop(0.55,'rgba(2,4,12,0.05)');
+    g.addColorStop(0.78,'rgba(2,4,12,0.55)');g.addColorStop(1,'rgba(2,4,12,0.88)');
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(sp.x,sp.y,sr,0,TAU);ctx.fill();
+   }
+  }
+  if(game.settings.labels&&(sr>3||camera.scale<1e-5)){
+   ctx.fillStyle='rgba(159,216,255,0.75)';ctx.font='10px JetBrains Mono';ctx.textAlign='center';
+   ctx.fillText(p.name,sp.x,sp.y-Math.max(sr,4)-6);
+  }
+ }
+}
+function drawStations(){
+ for(const s of sys.stations){
+  const sp=camera.w2s(s.x,s.y);
+  const sr=s.radius*camera.scale;
+  if(sp.x<-100||sp.x>W+100||sp.y<-100||sp.y>H+100)continue;
+  const drawR=Math.max(sr,4);
+  ctx.save();ctx.translate(sp.x,sp.y);ctx.rotate(s.rot);
+  const spr=stationSprite(s,64);
+  ctx.drawImage(spr,-drawR,-drawR,drawR*2,drawR*2);
+  ctx.restore();
+  // маяк стыковки
+  const pulse=0.5+0.5*Math.sin(game.time*4);
+  ctx.strokeStyle='rgba(127,224,138,'+(0.25+pulse*0.3)+')';
+  ctx.beginPath();ctx.arc(sp.x,sp.y,drawR+4+pulse*3,0,TAU);ctx.stroke();
+  if(game.settings.labels){
+   ctx.fillStyle='rgba(206,147,216,0.85)';ctx.font='10px JetBrains Mono';ctx.textAlign='center';
+   ctx.fillText(s.name,sp.x,sp.y-drawR-8);
+  }
+ }
+}
+function drawAsteroids(){
+ for(const a of activeAst){
+  const sp=camera.w2s(a.x,a.y);
+  const sr=a.size*camera.scale;
+  if(sp.x<-50||sp.x>W+50||sp.y<-50||sp.y>H+50)continue;
+  if(sr<1.5){ctx.fillStyle='#8d6e63';ctx.fillRect(sp.x-1,sp.y-1,2,2);continue;}
+  const noise=makeNoise2D((a.seedPt*100)|0);
+  ctx.save();ctx.translate(sp.x,sp.y);ctx.rotate(a.rot);
+  ctx.beginPath();
+  const n=18;
+  for(let i=0;i<=n;i++){
+   const ang=i/n*TAU;
+   const rr=sr*(0.72+0.35*(noise(Math.cos(ang)*1.5+a.seedPt,Math.sin(ang)*1.5)*0.5+0.5));
+   const px=Math.cos(ang)*rr,py=Math.sin(ang)*rr;
+   if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+  }
+  ctx.closePath();
+  ctx.fillStyle={iron:'#7a6a5f',silicate:'#8d7b6a',carbon:'#5f5a55',gold:'#a08a5f',ice:'#9ab8cc'}[a.comp];
+  ctx.fill();
+  ctx.strokeStyle='rgba(0,0,0,0.4)';ctx.lineWidth=1;ctx.stroke();
+  if(sr>14){ctx.fillStyle='rgba(0,0,0,0.25)';
+   ctx.beginPath();ctx.arc(sr*0.25,sr*0.15,sr*0.2,0,TAU);ctx.fill();
+   ctx.beginPath();ctx.arc(-sr*0.2,-sr*0.3,sr*0.13,0,TAU);ctx.fill();}
+  ctx.restore();
+  if(a.hp<a.size*500){ // полоска hp при добыче
+   ctx.fillStyle='rgba(0,0,0,0.5)';ctx.fillRect(sp.x-sr,sp.y-sr-7,sr*2,3);
+   ctx.fillStyle='#7fe08a';ctx.fillRect(sp.x-sr,sp.y-sr-7,sr*2*clamp(a.hp/(a.size*500),0,1),3);
+  }
+ }
+}
+function drawShipShape(s,sx,sy){
+ const size=clamp(s.radius*2*camera.scale,s.isPlayer?8:6,240);
+ ctx.save();ctx.translate(sx,sy);ctx.rotate(s.angle);
+ if(s.thrVis>0.05&&!s.dead){
+  const fl=size*(0.35+s.thrVis*0.7)*(0.8+Math.random()*0.4);
+  const g=ctx.createLinearGradient(0,size*0.4,0,size*0.4+fl);
+  g.addColorStop(0,'rgba(255,220,140,0.9)');g.addColorStop(0.4,'rgba(255,140,60,0.5)');g.addColorStop(1,'rgba(255,80,30,0)');
+  ctx.fillStyle=g;
+  ctx.beginPath();ctx.moveTo(-size*0.14,size*0.38);ctx.lineTo(size*0.14,size*0.38);ctx.lineTo(0,size*0.38+fl);ctx.closePath();ctx.fill();
+ }
+ let hull,edge;
+ if(s.isPlayer){hull='#c8d8e8';edge='#7fd4ff';}
+ else if(s.type==='police'){hull='#b8c8e0';edge='#ffd54f';}
+ else if(s.type==='pirate'){hull='#6a4a4a';edge='#ef5350';}
+ else{hull='#8a9aa8';edge='#4fc3f7';}
+ ctx.fillStyle=hull;ctx.strokeStyle=edge;ctx.lineWidth=Math.max(1,size*0.05);
+ ctx.beginPath();
+ if(s.type==='trader'){
+  ctx.moveTo(0,-size*0.45);ctx.lineTo(size*0.28,-size*0.1);ctx.lineTo(size*0.34,size*0.4);
+  ctx.lineTo(-size*0.34,size*0.4);ctx.lineTo(-size*0.28,-size*0.1);ctx.closePath();
+ }else if(s.type==='pirate'){
+  ctx.moveTo(0,-size*0.55);ctx.lineTo(size*0.4,size*0.15);ctx.lineTo(size*0.18,size*0.42);
+  ctx.lineTo(-size*0.18,size*0.42);ctx.lineTo(-size*0.4,size*0.15);ctx.closePath();
+ }else{
+  ctx.moveTo(0,-size*0.55);ctx.lineTo(size*0.32,size*0.25);ctx.lineTo(size*0.14,size*0.42);
+  ctx.lineTo(-size*0.14,size*0.42);ctx.lineTo(-size*0.32,size*0.25);ctx.closePath();
+ }
+ ctx.fill();ctx.stroke();
+ if(s.type==='police'&&size>10){
+  ctx.fillStyle=Math.sin(game.time*8)>0?'#ff5f5f':'#5f9fff';
+  ctx.fillRect(-size*0.08,-size*0.2,size*0.16,size*0.1);
+ }
+ if(size>14){
+  ctx.fillStyle='rgba(63,169,224,0.8)';
+  ctx.beginPath();ctx.arc(0,-size*0.18,size*0.08,0,TAU);ctx.fill();
+ }
+ if(s.shieldFlash>0){
+  ctx.strokeStyle='rgba(140,216,255,'+s.shieldFlash*0.8+')';ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(0,0,size*0.75,0,TAU);ctx.stroke();
+ }
+ ctx.restore();
+ if(game.settings.labels&&size>8&&!s.isPlayer){
+  ctx.fillStyle=objFactionColor(s);ctx.font='9px JetBrains Mono';ctx.textAlign='center';
+  ctx.fillText(s.name,sx,sy-size*0.7-6);
+ }
+}
+function drawShips(){
+ for(const s of ships){
+  if(s.dead)continue;
+  const sp=camera.w2s(s.x,s.y);
+  if(sp.x<-60||sp.x>W+60||sp.y<-60||sp.y>H+60)continue;
+  drawShipShape(s,sp.x,sp.y);
+  if(s.hostile){
+   ctx.strokeStyle='rgba(239,83,80,0.6)';ctx.lineWidth=1;
+   const r=Math.max(s.radius*camera.scale,8)+4+Math.sin(game.time*6)*2;
+   ctx.beginPath();ctx.arc(sp.x,sp.y,r,0,TAU);ctx.stroke();
+  }
+ }
+ if(!player.dead){
+  const sp=camera.w2s(player.x,player.y);
+  drawShipShape(player,sp.x,sp.y);
+  if(player.invuln>0){
+   ctx.strokeStyle='rgba(127,224,138,'+(0.3+0.3*Math.sin(game.time*10))+')';
+   ctx.beginPath();ctx.arc(sp.x,sp.y,Math.max(player.radius*camera.scale,10)+6,0,TAU);ctx.stroke();
+  }
+ }
+}
+function drawProjectiles(){
+ for(const pr of projectiles){
+  const sp=camera.w2s(pr.x,pr.y);
+  if(sp.x<-20||sp.x>W+20||sp.y<-20||sp.y>H+20)continue;
+  const v=Math.hypot(pr.vx,pr.vy)||1;
+  const len=clamp(v*camera.scale*0.06,3,40);
+  const dx=pr.vx/v,dy=pr.vy/v;
+  if(pr.kind==='missile'){
+   ctx.save();ctx.translate(sp.x,sp.y);ctx.rotate(pr.angle);
+   ctx.fillStyle='#ffb454';
+   ctx.beginPath();ctx.moveTo(0,-5);ctx.lineTo(3,4);ctx.lineTo(-3,4);ctx.closePath();ctx.fill();
+   ctx.restore();
+  }else{
+   const g=ctx.createLinearGradient(sp.x-dx*len,sp.y-dy*len,sp.x,sp.y);
+   const col=pr.owner==='player'?'127,212,255':'255,95,95';
+   g.addColorStop(0,'rgba('+col+',0)');g.addColorStop(1,'rgba('+col+',0.95)');
+   ctx.strokeStyle=g;ctx.lineWidth=2;
+   ctx.beginPath();ctx.moveTo(sp.x-dx*len,sp.y-dy*len);ctx.lineTo(sp.x,sp.y);ctx.stroke();
+  }
+ }
+ if(player.miningBeam){
+  const a=camera.w2s(player.x,player.y),b=camera.w2s(player.miningBeam.x,player.miningBeam.y);
+  ctx.strokeStyle='rgba(255,215,94,'+(0.5+Math.random()*0.4)+')';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+ }
+}
+function drawPods(){
+ for(const p of pods){
+  const sp=camera.w2s(p.x,p.y);
+  if(sp.x<-20||sp.x>W+20||sp.y<-20||sp.y>H+20)continue;
+  const s=Math.max(3,p.radius*camera.scale*2);
+  ctx.fillStyle='#7fe08a';
+  ctx.fillRect(sp.x-s/2,sp.y-s/2,s,s);
+  ctx.strokeStyle='rgba(127,224,138,'+(0.4+0.4*Math.sin(game.time*5+p.x))+')';
+  ctx.beginPath();ctx.arc(sp.x,sp.y,s+3,0,TAU);ctx.stroke();
+ }
+}
+function drawParticles(){
+ for(const p of particles){
+  const sp=camera.w2s(p.x,p.y);
+  if(sp.x<-30||sp.x>W+30||sp.y<-30||sp.y>H+30)continue;
+  const al=clamp(p.life/p.maxLife,0,1);
+  if(p.ring){
+   ctx.strokeStyle='rgba(255,255,255,'+al+')';ctx.lineWidth=2;
+   ctx.beginPath();ctx.arc(sp.x,sp.y,(1-al)*80*camera.scale+5,0,TAU);ctx.stroke();
+  }else{
+   ctx.globalAlpha=al;ctx.fillStyle=p.color;
+   const s=Math.max(1,p.size*camera.scale);
+   ctx.fillRect(sp.x-s/2,sp.y-s/2,s,s);
+   ctx.globalAlpha=1;
+  }
+ }
+}
+function drawPrediction(){
+ if(!game.settings.prediction||player.dead||player.dockState==='DOCKED'||player.dockState==='DOCKING')return;
+ let px=player.x,py=player.y,vx=player.vx,vy=player.vy;
+ const h=0.4,steps=160;
+ ctx.fillStyle='rgba(127,212,255,0.55)';
+ for(let i=0;i<steps;i++){
+  const g=gravityAt(px,py);
+  vx+=g.ax*h;vy+=g.ay*h;px+=vx*h;py+=vy*h;
+  if(Math.hypot(px,py)<sys.star.radius){drawCrashMark(px,py);return;}
+  let hit=false;
+  for(const p of sys.planets)if(Math.hypot(p.x-px,p.y-py)<p.radius){drawCrashMark(px,py);hit=true;break;}
+  if(hit)return;
+  if(i%5===0){
+   const sp=camera.w2s(px,py);
+   if(sp.x>-10&&sp.x<W+10&&sp.y>-10&&sp.y<H+10){
+    ctx.globalAlpha=0.6*(1-i/steps);
+    ctx.fillRect(sp.x-1.5,sp.y-1.5,3,3);
+    ctx.globalAlpha=1;
+   }
+  }
+ }
+}
+function drawCrashMark(x,y){
+ const sp=camera.w2s(x,y);
+ ctx.strokeStyle='rgba(255,95,95,0.8)';ctx.lineWidth=2;
+ ctx.beginPath();ctx.moveTo(sp.x-6,sp.y-6);ctx.lineTo(sp.x+6,sp.y+6);
+ ctx.moveTo(sp.x+6,sp.y-6);ctx.lineTo(sp.x-6,sp.y+6);ctx.stroke();
+}
+function drawAutopilotLine(){
+ if(!autopilot.mode)return;
+ const t=apTargetPos();
+ const a=camera.w2s(player.x,player.y),b=camera.w2s(t.x,t.y);
+ ctx.strokeStyle='rgba(255,180,84,0.4)';ctx.setLineDash([6,6]);ctx.lineWidth=1;
+ ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.setLineDash([]);
+}
+function drawSelection(){
+ const draw=(o,col,dash)=>{
+  if(!o||o.dead!==undefined&&o.dead)return;
+  const sp=camera.w2s(o.x,o.y);
+  const r=Math.max((o.radius||0.01)*camera.scale,8)+5;
+  ctx.strokeStyle=col;ctx.lineWidth=1.5;
+  if(dash)ctx.setLineDash([5,5]);
+  ctx.save();ctx.translate(sp.x,sp.y);ctx.rotate(game.time*0.8);
+  ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.stroke();
+  ctx.restore();ctx.setLineDash([]);
+ };
+ if(ui.hover&&ui.hover!==ui.target)draw(ui.hover,'rgba(127,212,255,0.35)',false);
+ if(ui.target)draw(ui.target,ui.attackMode?'rgba(255,95,95,0.9)':'rgba(255,180,84,0.85)',true);
+}
+/* ================= РАДАР ================= */
+function radarGeom(){const size=Math.min(190,W*0.22);return{size,cx:W-size/2-14,cy:H-size/2-(document.body.classList.contains('collapsed')?44:178)};}
+function isInRadar(sx,sy){const g=radarGeom();return Math.hypot(sx-g.cx,sy-g.cy)<g.size/2;}
+function drawRadar(){
+ const g=radarGeom();const R=g.size/2-2;
+ ctx.save();
+ ctx.globalAlpha=0.85;
+ ctx.fillStyle='#001018';ctx.strokeStyle='#2b6288';ctx.lineWidth=1;
+ ctx.beginPath();ctx.arc(g.cx,g.cy,R,0,TAU);ctx.fill();ctx.stroke();
+ ctx.strokeStyle='rgba(43,98,136,0.4)';
+ for(let i=1;i<=3;i++){ctx.beginPath();ctx.arc(g.cx,g.cy,R*i/3,0,TAU);ctx.stroke();}
+ ctx.beginPath();ctx.moveTo(g.cx-R,g.cy);ctx.lineTo(g.cx+R,g.cy);ctx.moveTo(g.cx,g.cy-R);ctx.lineTo(g.cx,g.cy+R);ctx.stroke();
+ const range=ui.radarMode==='local'?5000:sys.radius*1.05;
+ const sweep=(game.time*1.5)%TAU;
+ ctx.strokeStyle='rgba(127,212,255,0.35)';
+ ctx.beginPath();ctx.moveTo(g.cx,g.cy);ctx.lineTo(g.cx+Math.cos(sweep)*R,g.cy+Math.sin(sweep)*R);ctx.stroke();
+ const blip=(wx,wy,col,shape,sz)=>{
+  let dx=(wx-player.x)/range*R,dy=(wy-player.y)/range*R;
+  const d=Math.hypot(dx,dy);
+  if(d>R-3){dx=dx/d*(R-3);dy=dy/d*(R-3);}
+  const x=g.cx+dx,y=g.cy+dy;
+  ctx.fillStyle=col;
+  if(shape==='sq')ctx.fillRect(x-sz,y-sz,sz*2,sz*2);
+  else{ctx.beginPath();ctx.arc(x,y,sz,0,TAU);ctx.fill();}
+ };
+ if(ui.radarMode==='system'){
+  blip(0,0,sys.star.color,'c',3);
+  for(const p of sys.planets)blip(p.x,p.y,'#9fd8ff','c',2);
+  for(const s of sys.stations)blip(s.x,s.y,'#ce93d8','sq',2.5);
+ }
+ for(const s of ships)blip(s.x,s.y,s.type==='police'?'#ffd54f':s.type==='pirate'?(game.settings.colorblind?'#ff9040':'#ef5350'):'#4fc3f7','c',2.5);
+ for(const p of pods)blip(p.x,p.y,'#7fe08a','sq',1.5);
+ if(ui.radarMode==='local')for(let i=0;i<Math.min(activeAst.length,60);i++)blip(activeAst[i].x,activeAst[i].y,'rgba(141,110,99,0.7)','c',1.2);
+ // игрок
+ ctx.fillStyle='#fff';
+ ctx.save();ctx.translate(g.cx,g.cy);ctx.rotate(player.angle);
+ ctx.beginPath();ctx.moveTo(0,-4);ctx.lineTo(3,3);ctx.lineTo(-3,3);ctx.closePath();ctx.fill();
+ ctx.restore();
+ if(ui.target&&ui.target.hull===undefined||ui.target){
+  const dx=(ui.target.x-player.x)/range*R,dy=(ui.target.y-player.y)/range*R;
+  const d=Math.hypot(dx,dy);
+  if(d<R-3){ctx.strokeStyle='#ffb454';ctx.strokeRect(g.cx+dx-4,g.cy+dy-4,8,8);}
+ }
+ ctx.fillStyle='#7fd4ff';ctx.font='9px JetBrains Mono';ctx.textAlign='center';
+ ctx.fillText(ui.radarMode==='local'?'ЛОКАЛЬНЫЙ · 5000 км [R]':'СИСТЕМНЫЙ [R]',g.cx,g.cy+R+11);
+ ctx.restore();
+}
+/* ================= SCALE BAR / ЭФФЕКТЫ ================= */
+function drawScaleBar(){
+ const y=H-(document.body.classList.contains('collapsed')?44:178)-18;
+ const L=niceNum(100/camera.scale);
+ const px=L*camera.scale;
+ ctx.strokeStyle='rgba(127,212,255,0.7)';ctx.lineWidth=1;
+ ctx.beginPath();ctx.moveTo(14,y);ctx.lineTo(14+px,y);
+ ctx.moveTo(14,y-4);ctx.lineTo(14,y+4);ctx.moveTo(14+px,y-4);ctx.lineTo(14+px,y+4);ctx.stroke();
+ ctx.fillStyle='rgba(127,212,255,0.8)';ctx.font='10px JetBrains Mono';ctx.textAlign='left';
+ ctx.fillText(L<1?(L*1000).toFixed(0)+' м':L<1e6?fmt(L)+' км':(L/AU).toFixed(1)+' а.е.',14,y-8);
+}
+function drawOverlays(){
+ if(game.hurtFlash>0){
+  ctx.fillStyle='rgba(255,40,40,'+game.hurtFlash*0.35+')';ctx.fillRect(0,0,W,H);
+ }
+ if(player.fuel<15&&Math.sin(game.time*6)>0&&!player.dead){
+  ctx.fillStyle='rgba(255,180,84,0.9)';ctx.font='bold 14px JetBrains Mono';ctx.textAlign='center';
+  ctx.fillText('⚠ НИЗКИЙ УРОВЕНЬ ТОПЛИВА — зонд у звезды [вкл. в «Корабль»] или заправка на станции',W/2,80);
+ }
+ if(game.state==='HYPERSPACE'){
+  const t=1-game.hyperT/5;
+  ctx.strokeStyle='rgba(160,200,255,'+t*0.8+')';ctx.lineWidth=2;
+  for(let i=0;i<40;i++){
+   const a=i/40*TAU;const r1=50+t*300*((i*7)%10)/10,r2=r1+80+t*200;
+   ctx.beginPath();
+   ctx.moveTo(W/2+Math.cos(a)*r1,H/2+Math.sin(a)*r1);
+   ctx.lineTo(W/2+Math.cos(a)*r2,H/2+Math.sin(a)*r2);ctx.stroke();
+  }
+  ctx.fillStyle='rgba(127,212,255,0.9)';ctx.font='bold 16px JetBrains Mono';ctx.textAlign='center';
+  ctx.fillText('ГИПЕРПРЫЖОК... '+game.hyperT.toFixed(1),W/2,H/2-40);
+ }
+ if(player.dead){
+  ctx.fillStyle='rgba(0,0,0,0.6)';ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#ff5f5f';ctx.font='bold 22px JetBrains Mono';ctx.textAlign='center';
+  ctx.fillText('КОРАБЛЬ УНИЧТОЖЕН',W/2,H/2-10);
+  ctx.fillStyle='#bfe8ff';ctx.font='13px JetBrains Mono';
+  ctx.fillText('Страховое возмещение через '+player.deadT.toFixed(1)+'с...',W/2,H/2+20);
+ }
+ if(game.paused){
+  ctx.fillStyle='rgba(0,0,0,0.5)';ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#7fd4ff';ctx.font='bold 26px JetBrains Mono';ctx.textAlign='center';
+  ctx.fillText('ПАУЗА [P]',W/2,H/2);
+ }
+ // индикатор стыковки
+ if(ui.target&&ui.target.kind==='station'&&player.dockState==='NONE'){
+  const st=ui.target;const d=Math.hypot(st.x-player.x,st.y-player.y);
+  if(d<120){
+   const sp=camera.w2s(st.x,st.y);
+   const rv=Math.hypot(st.vx-player.vx,st.vy-player.vy);
+   const ok=d<40&&rv<0.5;
+   ctx.strokeStyle=ok?'rgba(127,224,138,0.9)':'rgba(255,180,84,0.7)';
+   ctx.setLineDash([4,4]);ctx.lineWidth=1.5;
+   ctx.beginPath();ctx.arc(sp.x,sp.y,40*camera.scale+8,0,TAU);ctx.stroke();ctx.setLineDash([]);
+   ctx.fillStyle=ok?'#7fe08a':'#ffb454';ctx.font='10px JetBrains Mono';ctx.textAlign='center';
+   ctx.fillText((ok?'ГОТОВО К СТЫКОВКЕ [Y]':'дист '+fmtDist(d)+' · скорость '+fmtSpeed(rv)),sp.x,sp.y+Math.max(st.radius*camera.scale,6)+22);
+  }
+ }
+}
+/* ================= ГЛАВНЫЙ ЦИКЛ ================= */
+let lastT=performance.now(),acc=0,fpsT=0,fpsN=0;
+function frame(now){
+ requestAnimationFrame(frame);
+ let dt=(now-lastT)/1000;lastT=now;
+ dt=Math.min(dt,0.1);
+ fpsN++;fpsT+=dt;if(fpsT>1){el('fps').textContent=fpsN+' FPS';fpsN=0;fpsT=0;}
+ if(!game.paused){
+  const ts=effectiveTS();
+  const simDt=dt*ts;
+  game.time+=simDt;
+  updateBodies();
+  updateAsteroids();
+  const maxSub=ts<=10?0.25:ts<=60?1:ts<=600?3:6;
+  let steps=Math.ceil(simDt/maxSub);steps=clamp(steps,1,120);
+  const h=simDt/steps;
+  for(let i=0;i<steps;i++)physicsStep(h);
+  playerCombat(dt*ts>0.5?0.5:dt*ts||dt);
+  player.mining&&0;
+  updateDocking(simDt);
+  updateHyperspace(dt);
+  updateDeath(dt);
+  updateSpawning(dt);
+  // регенерация щита/энергии игрока
+  player.shieldFlash=Math.max(0,player.shieldFlash-dt*2);player.shieldHitT-=dt;
+  if(player.shieldHitT<=0&&!player.dead){
+   const rate=3*(player.sub.shieldgen)*(player.power==='shields'?1.5:1);
+   player.shield=Math.min(player.maxShield,player.shield+rate*dt);
+  }
+  player.invuln=Math.max(0,player.invuln-dt);
+  game.hurtFlash=Math.max(0,game.hurtFlash-dt*1.5);
+  game.shake=Math.max(0,game.shake-dt*20);
+  // зонд
+  if(player.scoop&&!player.dead){
+   const d=Math.hypot(player.x,player.y);
+   if(d<sys.star.radius*10){
+    const eff=clamp(1-(d-sys.star.radius)/(sys.star.radius*9),0,1);
+    player.fuel=Math.min(100,player.fuel+2.5*eff*dt);
+    if(d<sys.star.radius*3.2){
+     damageShip(player,1.5*dt,null,'радиация звезды');
+     if(game.radWarn<game.time){game.radWarn=game.time+30;toast('⚠ ОПАСНАЯ РАДИАЦИЯ — отойдите от звезды!','bad',3);Snd.alarm();}
+    }
+   }
+  }
+  // розыск затухает
+  if(game.wanted>0&&game.time-game.crimeT>180){game.wanted=Math.max(0,game.wanted-dt*0.05);}
+  // миссии — таймаут
+  for(const m of [...missions])if(game.time>m.deadline){
+   missions=missions.filter(x=>x!==m);
+   player.missionCargo=player.missionCargo.filter(mc=>mc.id!==m.id);
+   log('МИССИЯ','Контракт просрочен: '+m.title,'#ff5f5f');toast('Миссия провалена: срок истёк','bad',4);
+  }
+  // автосохранение
+  game.autoSaveT+=dt;if(game.autoSaveT>180){game.autoSaveT=0;saveGame(false);}
+  // камера
+  if(ui.follow&&!player.dead){
+   const k=1-Math.exp(-8*dt);
+   camera.x=lerp(camera.x,player.x,k);camera.y=lerp(camera.y,player.y,k);
+  }
+  // звук двигателя
+  Snd.muted=!game.settings.sound;
+  Snd.engine(player.dead||player.dockState==='DOCKED'?0:Math.max(player.thrVis,keys.Space?0.5:0)*(Snd.muted?0:1));
+  if(Snd.master)Snd.master.gain.value=Snd.muted?0:0.5;
+ }
+ render();
+ updateHUD(dt);
+}
+function render(){
+ ctx.setTransform(dpr,0,0,dpr,0,0);
+ let shx=0,shy=0;
+ if(game.shake>0&&game.settings.shake){shx=(Math.random()-0.5)*game.shake;shy=(Math.random()-0.5)*game.shake;}
+ ctx.save();ctx.translate(shx,shy);
+ drawBackground();
+ drawGrid();
+ drawOrbits();
+ drawBelts();
+ drawStar();
+ drawPlanets();
+ drawStations();
+ drawAsteroids();
+ drawPods();
+ drawShips();
+ drawProjectiles();
+ drawParticles();
+ drawPrediction();
+ drawAutopilotLine();
+ drawSelection();
+ ctx.restore();
+ drawRadar();
+ drawScaleBar();
+ drawOverlays();
+}
+/* ================= РАЗМЕР / ЗУМ ================= */
+function computeZoomLimits(){
+ const minView=Math.min(W,H);
+ camera.minScale=minView/(sys.radius*2);
+ camera.maxScale=(minView/25)/(player.radius*2);
+ camera.scale=clamp(camera.scale,camera.minScale,camera.maxScale);
+}
+function resize(){
+ dpr=window.devicePixelRatio||1;
+ W=innerWidth;H=innerHeight;
+ canvas.width=Math.floor(W*dpr);canvas.height=Math.floor(H*dpr);
+ canvas.style.width=W+'px';canvas.style.height=H+'px';
+ if(sys)computeZoomLimits();
+}
+addEventListener('resize',resize);
+/* ================= СПРАВКА ================= */
+function toggleHelp(){
+ const h=el('help');
+ if(h.classList.contains('hidden')){
+  h.innerHTML=`<button class="closehelp" onclick="document.getElementById('help').classList.add('hidden')">✕ [ESC]</button>
+  <h2>FRONTIER-2D — СПРАВКА</h2>
+  <h3>Полёт</h3>
+  <kbd>W</kbd>/<kbd>S</kbd> тяга вперёд/назад · <kbd>A</kbd>/<kbd>D</kbd> поворот · <kbd>Q</kbd>/<kbd>E</kbd> стрейф<br>
+  <kbd>Space</kbd> торможение (контртяга) · <kbd>X</kbd> САС · <kbd>F</kbd> камера за кораблём · <kbd>P</kbd> пауза<br>
+  Ньютоновская физика: корабль сохраняет инерцию! Гасите скорость САС или контртягой.
+  <h3>Камера</h3>
+  Колесо — зум к курсору (Shift — точно, Ctrl — быстро) · ЛКМ-перетаскивание / СКМ — панорама<br>
+  Двойной клик — приблизить объект · <kbd>R</kbd> режим радара · <kbd>G</kbd> сетка · <kbd>O</kbd> орбиты · <kbd>L</kbd> подписи
+  <h3>Цель и действия</h3>
+  Клик — выбор · <kbd>Tab</kbd>/<kbd>Shift+Tab</kbd> — перебор · ПКМ — контекстное меню<br>
+  <kbd>Y</kbd> стыковка · <kbd>H</kbd> вызов · автопилот: вкладки «Навигация» или меню цели
+  <h3>Оружие и добыча</h3>
+  <kbd>J</kbd> импульсный лазер (удерживать) · <kbd>K</kbd> ракета по цели · <kbd>M</kbd> горный лазер<br>
+  Разрушайте астероиды — они роняют контейнеры с рудой. Подлетайте ближе 1 км для сбора.
+  <h3>Время</h3>
+  <kbd>,</kbd>/<kbd>.</kbd> сжатие времени ×1…×3600. Авто-ограничение вблизи объектов и в бою.
+  <h3>Вкладки</h3>
+  <kbd>1</kbd> Корабль · <kbd>2</kbd> Навигация · <kbd>3</kbd> Оружие · <kbd>4</kbd> Трюм · <kbd>5</kbd> Торговля · <kbd>6</kbd> Связь · <kbd>7</kbd> Система
+  <h3>Советы</h3>
+  • Зарабатывайте: покупайте товары с «избытком», продавайте туда, где «дефицит».<br>
+  • Контрабанда (оружие, наркотики) запрещена в законопослушных системах — полиция сканирует!<br>
+  • Топливный зонд заправляет у звезды, но радиация жжёт корпус.<br>
+  • Гиперпрыжки — вкладка «Навигация». Соседние системы бесконечны.`;
+  h.classList.remove('hidden');
+ }else h.classList.add('hidden');
+}
+/* ================= СТАРТ ================= */
+resize();
+const hadSave=loadGame();
+if(!hadSave){
+ game.visited=[game.systemId];
+ loadSystem();
+ const st=sys.mainStation;
+ player.dockState='DOCKED';player.dockStation=st;
+ const dp=dockPoint(st);player.x=dp.x;player.y=dp.y;player.vx=st.vx;player.vy=st.vy;
+ camera.x=player.x;camera.y=player.y;
+ camera.scale=camera.minScale*1.02;
+ log('КОРАБЛЬ','Добро пожаловать на борт, капитан. Вы застыкованы: '+st.name,'#7fe08a');
+}
+if(!localStorage.getItem('f2d_tut')){
+ localStorage.setItem('f2d_tut','1');
+ setTimeout(()=>toast('Добро пожаловать! Вы на станции. Вкладка «Торговля» [5] — рынок, «Связь» [6] — миссии.','',9),800);
+ setTimeout(()=>toast('Отстыкуйтесь (вкладка «Корабль» [1] → ОТСТЫКОВАТЬСЯ) и летите: W — тяга, A/D — поворот, Space — тормоз, X — САС.','',10),5000);
+ setTimeout(()=>toast('Колесо мыши — масштаб от всей системы до корабля. Клик — цель, ПКМ — меню, [Y] — стыковка, [F1] — справка.','',10),10000);
+}
+updateBodies();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

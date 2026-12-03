@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FRONTIER-2D // MP4 → Кадры / Спрайт-лист</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/fontsource/css/jetbrains-mono@latest/cyrillic-400-normal.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/fontsource/css/jetbrains-mono@latest/cyrillic-700-normal.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  :root{--acc:#7fd4ff;--warn:#ffb454;--bad:#ff5f5f;--ok:#7fe08a;--line:#1c4b73}
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;background:#000;color:#bfe8ff;font-family:'JetBrains Mono',Consolas,monospace;font-size:12px}
+  #app{display:flex;height:100vh}
+  #side{width:310px;flex-shrink:0;border-right:1px solid var(--line);background:rgba(2,12,24,.95);padding:10px;overflow:auto}
+  #view{flex:1;display:flex;flex-direction:column;min-width:0}
+  #stage{flex:1;padding:16px;overflow:auto;display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+  h1{color:var(--acc);font-size:13px;letter-spacing:1px;margin-bottom:4px}
+  .hint{opacity:.65}
+  .sec{color:var(--acc);font-size:10px;letter-spacing:1px;margin:10px 0 4px;opacity:.85}
+  .row{display:flex;gap:6px;align-items:center;margin:3px 0}
+  .row label{flex:0 0 100px;opacity:.75}
+  .row label.wide{flex:0 0 130px}
+  input[type=text],input[type=number],select{background:rgba(2,12,24,.9);border:1px solid var(--line);color:#bfe8ff;font-family:inherit;font-size:11px;padding:4px 5px;flex:1;min-width:0}
+  input[type=color]{background:rgba(2,12,24,.9);border:1px solid var(--line);width:38px;height:24px;padding:1px;flex:0 0 auto}
+  input[type=range]{flex:1}
+  input[type=file]{display:none}
+  button{background:rgba(13,51,80,.4);border:1px solid var(--line);color:#bfe8ff;font-family:inherit;font-size:11px;padding:6px 8px;cursor:pointer;margin:2px 0;width:100%;text-align:left}
+  button:hover:not(:disabled){background:rgba(13,51,80,.75)}
+  button:disabled{opacity:.4;cursor:default}
+  button.on,.btn-main{border-color:var(--acc);color:var(--acc);text-align:center}
+  .tools{display:flex;gap:4px}
+  .tools button{width:auto;flex:1;text-align:center}
+  .chk{display:flex;gap:6px;align-items:center;margin:3px 0}
+  .chk input{flex:0 0 auto}
+  .chk span{opacity:.8}
+  .seg{display:flex;gap:0;margin:2px 0}
+  .seg button{flex:1;border-radius:0}
+  .seg button.on{background:rgba(13,51,80,.8)}
+  canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+  .checker{background-image:linear-gradient(45deg,#0a1828 25%,transparent 25%),linear-gradient(-45deg,#0a1828 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#0a1828 75%),linear-gradient(-45deg,transparent 75%,#0a1828 75%);background-size:12px 12px;background-position:0 0,0 6px,6px -6px,-6px 0;background-color:#04101f;padding:6px;border:1px solid var(--line)}
+  .meta{color:var(--acc);font-size:11px}.meta b{color:#fff}
+  pre{background:rgba(0,0,0,.45);border:1px solid var(--line);padding:6px;font-size:11px;white-space:pre;overflow:auto;max-width:100%}
+  .err{color:var(--bad)}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="side">
+    <h1>MP4 → КАДРЫ ОРУДИЯ</h1>
+    <div class="hint">Режим «Папка кадров»: каждый кадр → <b>1.png..N.png</b> в выбранную папку (напр. <code>public/weapons/lazer_canon/</code>). Игра читает кадры из папки через <code>framesDir</code>. Альтернатива — «Спрайт-лист» (один PNG, только для малого числа кадров).</div>
+
+    <div class="sec">ИСТОЧНИК ВИДЕО</div>
+    <div class="row"><input type="text" id="vurl" value="/weapons/lazer_canon.mp4"></div>
+    <div class="tools">
+      <button id="vload" class="on">Загрузить</button>
+      <button id="vfile">Из файла…</button>
+      <input type="file" id="vfileinp" accept="video/*">
+    </div>
+    <div class="meta" id="vmeta" style="margin-top:4px"></div>
+
+    <div class="sec">РЕЖИМ ВЫВОДА</div>
+    <div class="seg">
+      <button id="mode-folder" class="on">Папка кадров</button>
+      <button id="mode-sheet">Спрайт-лист</button>
+    </div>
+
+    <div class="sec">КАДР 1 (IDLE)</div>
+    <div class="chk"><input type="checkbox" id="idleOn"><span>Взять из статичного PNG (станет 1.png)</span></div>
+    <div class="row"><input type="text" id="idleUrl" value="/weapons/lazer_canon.png"></div>
+    <div class="hint">Иначе 1.png = первый кадр видео.</div>
+
+    <div class="sec">ПАРАМЕТРЫ</div>
+    <div class="row"><label>Кадров (N)</label><input type="number" id="N" value="240" min="2" max="600"></div>
+    <div class="row"><label>Высота кадра, px</label><input type="number" id="FH" value="192" min="16" max="768"></div>
+    <div class="row"><label>Имя</label><input type="text" id="name" value="lazer_canon"></div>
+
+    <div class="sec">ПРОЗРАЧНОСТЬ (CHROMA KEY)</div>
+    <div class="chk"><input type="checkbox" id="keyOn" checked><span>Убрать фон видео</span></div>
+    <div class="row"><label class="wide">Цвет фона</label><input type="color" id="keyColor" value="#000000"></div>
+    <div class="row"><label class="wide">Допуск</label><input type="range" id="keyTol" min="0" max="200" value="60"><span id="keyTolV" style="flex:0 0 28px;text-align:right"></span></div>
+    <div class="row"><label class="wide">Мягкий край</label><input type="range" id="keyFeather" min="0" max="100" value="25"><span id="keyFeatherV" style="flex:0 0 28px;text-align:right"></span></div>
+
+    <div class="sec">ДЕЙСТВИЯ</div>
+    <div class="tools"><button id="gen" class="btn-main">Сгенерировать</button></div>
+    <div class="tools" id="folderBtns">
+      <button id="saveFolder">💾 В папку…</button>
+      <button id="saveZip">⤓ ZIP</button>
+    </div>
+    <div class="tools" id="sheetBtns" style="display:none">
+      <button id="dl" disabled>⤓ Скачать PNG</button>
+    </div>
+    <div class="tools"><button id="test">▶ Тест</button></div>
+    <div id="status" class="hint" style="margin-top:6px"></div>
+  </div>
+  <div id="view">
+    <div id="stage">
+      <div>
+        <div class="sec" style="margin:0 0 4px">ПРЕВЬЮ</div>
+        <div class="checker"><canvas id="strip" width="512" height="64"></canvas></div>
+        <div class="meta" id="stripMeta" style="margin-top:4px"></div>
+      </div>
+      <div>
+        <div class="sec" style="margin:0 0 4px">ТЕСТ (покадрово, цикл)</div>
+        <div class="checker"><canvas id="preview" width="128" height="128"></canvas></div>
+      </div>
+      <div style="max-width:100%">
+        <div class="sec" style="margin:0 0 4px">JSON ДЛЯ src/data/weapons/&lt;имя&gt;.json <span id="jsonHint" class="hint"></span></div>
+        <pre id="jsonOut">// сгенерируйте кадры — здесь появится чистый JSON</pre>
+      </div>
+    </div>
+  </div>
+</div>
+<video id="vid" style="display:none" playsinline muted preload="auto" crossorigin="anonymous"></video>
+<script>
+const $=id=>document.getElementById(id);
+const vid=$('vid'), strip=$('strip'), sctx=strip.getContext('2d');
+const preview=$('preview'), pctx=preview.getContext('2d');
+let frameCanvases=null;     // массив N canvas'ов (fw×fh)
+let stripCanvas=null;       // один лист (режим sheet)
+let N=240, FW=108, FH=192;
+let outMode='folder';
+let testRAF=null, testStart=0;
+
+function setStatus(t,err){const e=$('status');e.textContent=t;e.className=err?'err':'hint';}
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const hex2rgb=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+
+function seek(v,t){return new Promise((res)=>{
+  let done=false;
+  const onSeeked=()=>{if(done)return;done=true;v.removeEventListener('seeked',onSeeked);res();};
+  v.addEventListener('seeked',onSeeked);
+  v.currentTime=clamp(t,0,v.duration||0);
+  setTimeout(()=>{if(!done){done=true;v.removeEventListener('seeked',onSeeked);res();}},800);
+});}
+function loadImg(src){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.crossOrigin='anonymous';im.src=src;});}
+function canvasToBlob(c){return new Promise(res=>c.toBlob(res,'image/png'));}
+
+function loadVideo(src){
+  return new Promise((res,rej)=>{
+    setStatus('Загрузка видео…');
+    vid.onloadedmetadata=()=>{
+      $('vmeta').innerHTML='длительность <b>'+vid.duration.toFixed(2)+'с</b> · размер <b>'+vid.videoWidth+'×'+vid.videoHeight+'</b> · аспект <b>'+(vid.videoWidth/vid.videoHeight).toFixed(3)+'</b>';
+      setStatus('Видео готово.');
+      res();
+    };
+    vid.onerror=()=>{setStatus('Не удалось загрузить видео: '+src,true);rej(new Error('video load'));};
+    vid.src=src;vid.load();
+  });
+}
+
+function applyKey(ctx,w,h){
+  if(!$('keyOn').checked)return;
+  const key=hex2rgb($('keyColor').value);
+  const tol=+$('keyTol').value;
+  const feather=Math.max(1,+$('keyFeather').value)/100*tol;
+  const img=ctx.getImageData(0,0,w,h);const d=img.data;
+  for(let i=0;i<d.length;i+=4){
+    const dist=Math.sqrt((d[i]-key[0])**2+(d[i+1]-key[1])**2+(d[i+2]-key[2])**2);
+    if(dist<=tol)d[i+3]=0;
+    else if(dist<tol+feather)d[i+3]=Math.round(255*(dist-tol)/feather);
+  }
+  ctx.putImageData(img,0,0);
+}
+
+// canvas fw×fh с вписанным источником (contain) по центру
+function makeFrame(src,fw,fh){
+  const c=document.createElement('canvas');c.width=fw;c.height=fh;
+  const x=c.getContext('2d');
+  const sa=(src.naturalWidth||src.videoWidth)/(src.naturalHeight||src.videoHeight);
+  let dw=fw,dh=fh;
+  if(sa>fw/fh)dh=fh;else dw=fh*sa;
+  x.drawImage(src,(fw-dw)/2,(fh-dh)/2,dw,dh);
+  return c;
+}
+
+function fitFrame(){
+  const aspect=(vid.videoWidth/vid.videoHeight)||0.5625;
+  const fh=clamp(+$('FH').value||192,16,768);
+  const fw=Math.max(1,Math.round(fh*aspect));
+  return{fw,fh};
+}
+
+async function extractFrames(){
+  if(!vid.videoWidth){setStatus('Сначала загрузите видео',true);return null;}
+  N=clamp(Math.round(+$('N').value)||240,2,600);
+  const{fw,fh}=fitFrame();FW=fw;FH=fh;
+  const useIdle=$('idleOn').checked && $('idleUrl').value.trim();
+  const dur=vid.duration||0;
+  const frames=[];
+  if(useIdle){
+    try{frames.push(makeFrame(await loadImg($('idleUrl').value.trim()),fw,fh));}
+    catch(e){setStatus('idle PNG не загрузился — все кадры из видео',true);}
+  }
+  const needFromVideo=N-frames.length;
+  for(let i=0;i<needFromVideo;i++){
+    await seek(vid,(i+0.5)/needFromVideo*dur);
+    frames.push(makeFrame(vid,fw,fh));
+    setStatus('Извлечён кадр '+(frames.length)+'/'+N);
+    await new Promise(r=>setTimeout(r,0));
+  }
+  frames.length=N;
+  if($('keyOn').checked)for(const c of frames)if(c)applyKey(c.getContext('2d'),FW,FH);
+  return frames;
+}
+
+async function generate(){
+  $('gen').disabled=true;setStatus('Извлекаю кадры…');
+  try{
+    frameCanvases=await extractFrames();
+    if(!frameCanvases){$('gen').disabled=false;return;}
+    if(outMode==='sheet'){composeStrip();$('dl').disabled=false;}
+    renderPreview();
+    setStatus('Готово: N='+N+', кадр '+FW+'×'+FH+'px. '+(outMode==='folder'?'Жми «В папку…» или «ZIP»':'Жми «Скачать PNG»'));
+    updateJSON();
+  }catch(e){setStatus('Ошибка: '+e.message,true);}
+  finally{$('gen').disabled=false;}
+}
+
+function composeStrip(){
+  stripCanvas=document.createElement('canvas');
+  stripCanvas.width=N*FW;stripCanvas.height=FH;
+  const x=stripCanvas.getContext('2d');
+  for(let i=0;i<N;i++)if(frameCanvases[i])x.drawImage(frameCanvases[i],i*FW,0);
+}
+
+function renderPreview(){
+  // показываем мини-ленту первых ~16 кадров
+  const show=Math.min(N,16);
+  strip.width=FW*show;strip.height=FH;
+  sctx.clearRect(0,0,strip.width,strip.height);
+  for(let i=0;i<show;i++)if(frameCanvases[i])sctx.drawImage(frameCanvases[i],i*FW,0);
+  const maxW=Math.min(900,document.getElementById('stage').clientWidth-40);
+  const sc=Math.min(1,maxW/strip.width);
+  strip.style.width=(strip.width*sc)+'px';strip.style.height=(strip.height*sc)+'px';
+  $('stripMeta').innerHTML=(outMode==='folder'?'папка кадров':'лист')+' · N=<b>'+N+'</b> · кадр <b>'+FW+'×'+FH+'</b>px · аспект <b>'+(FW/FH).toFixed(3)+'</b>'+(outMode==='folder'?' · файлы <b>1.png..'+N+'.png</b>':' · лист <b>'+(N*FW)+'×'+FH+'</b>');
+}
+
+function updateJSON(){
+  const name=($('name').value.trim()||'weapon').replace(/\.png$/,'').replace(/\/$/,'');
+  const aspect=FW/FH;
+  const hMeters=8, wMeters=+(hMeters*aspect).toFixed(2);
+  const base={id:name,name:name,cat:'laser',techTier:1,slotType:'weapon',slotSize:'medium',variant:'fixed',
+    size:3,mass:4,cost:6000,effects:{dmg:120},req:{power:3,cpu:3,crew:0,structure:0},
+    bbox:{w:wMeters,h:hMeters},mountPoint:[0.5,0.82],muzzlePoints:[[0.5,0.08]],
+    frameCount:N,fps:30,effectStartFrame:Math.floor(N*0.3),effectEndFrame:Math.floor(N*0.5),
+    beam:true,range:1200,beamColor:'#ff8a18',beamCore:'#ffffff',desc:''};
+  let where;
+  if(outMode==='folder'){
+    base.framesDir='weapons/'+name;
+    where='папка → public/weapons/'+name+'/   (1.png .. '+N+'.png)';
+  }else{
+    base.sprite='weapons/'+name+'.png';
+    where='спрайт → public/weapons/'+name+'.png';
+  }
+  $('jsonHint').textContent='· '+where;
+  $('jsonOut').textContent=JSON.stringify(base,null,2);
+}
+
+function startTest(){
+  if(!frameCanvases){setStatus('Сначала сгенерируйте кадры',true);return;}
+  cancelAnimationFrame(testRAF);testStart=performance.now();
+  const sz=160;preview.width=sz;preview.height=sz;
+  const loop=()=>{
+    const t=(performance.now()-testStart)/1000;
+    const dur=4.0;
+    const i=Math.min(N-1,Math.floor((t%dur)/dur*N));
+    pctx.clearRect(0,0,sz,sz);
+    if(frameCanvases[i]){
+      const fh=sz;const fw=sz*(FW/FH);
+      pctx.drawImage(frameCanvases[i],(sz-fw)/2,0,fw,fh);
+    }
+    testRAF=requestAnimationFrame(loop);
+  };loop();
+}
+
+// --- сохранение: папка (File System Access API) ---
+async function saveFolder(){
+  if(!frameCanvases){setStatus('Сначала сгенерируйте кадры',true);return;}
+  if(!window.showDirectoryPicker){setStatus('Браузер без showDirectoryPicker — используйте Chrome/Edge или «ZIP»',true);return;}
+  let dir;
+  try{dir=await window.showDirectoryPicker({mode:'readwrite'});}
+  catch(e){return;}
+  const name=($('name').value.trim()||'weapon').replace(/\.png$/,'').replace(/\/$/,'');
+  // подпапка <name>, чтобы не смешивать
+  let target=dir;
+  try{target=await dir.getDirectoryHandle(name,{create:true});}catch(e){target=dir;}
+  for(let i=0;i<N;i++){
+    const c=frameCanvases[i];if(!c)continue;
+    const fh=await target.getFileHandle((i+1)+'.png',{create:true});
+    const w=await fh.createWritable();
+    await w.write(await canvasToBlob(c));
+    await w.close();
+    if(i%10===0)setStatus('Записан кадр '+(i+1)+'/'+N+' в '+name+'/');
+  }
+  setStatus('✓ Готово: '+N+' файлов в папке '+name+'/ (внутри выбранного каталога). Положите её в public/weapons/'+name+'/');
+}
+
+// --- сохранение: ZIP (JSZip) ---
+async function saveZip(){
+  if(!frameCanvases){setStatus('Сначала сгенерируйте кадры',true);return;}
+  if(!window.JSZip){setStatus('JSZip не загрузился (нет интернета?) — используйте «В папку…»',true);return;}
+  const name=($('name').value.trim()||'weapon').replace(/\.png$/,'').replace(/\/$/,'');
+  setStatus('Сборка ZIP…');
+  const zip=new JSZip();const folder=zip.folder(name);
+  for(let i=0;i<N;i++){const c=frameCanvases[i];if(!c)continue;folder.file((i+1)+'.png',await (await canvasToBlob(c)).arrayBuffer());}
+  const blob=await zip.generateAsync({type:'blob'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name+'.zip';a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+  setStatus('✓ ZIP '+name+'.zip скачан. Распакуйте в public/weapons/'+name+'/');
+}
+
+function setMode(m){
+  outMode=m;
+  $('mode-folder').classList.toggle('on',m==='folder');
+  $('mode-sheet').classList.toggle('on',m==='sheet');
+  $('folderBtns').style.display=m==='folder'?'':'none';
+  $('sheetBtns').style.display=m==='sheet'?'':'none';
+  if(frameCanvases){renderPreview();updateJSON();}
+}
+
+$('vload').onclick=()=>loadVideo($('vurl').value.trim()).catch(()=>{});
+$('vfile').onclick=()=>$('vfileinp').click();
+$('vfileinp').onchange=()=>{const f=$('vfileinp').files[0];if(!f)return;$('vurl').value='(файл: '+f.name+')';loadVideo(URL.createObjectURL(f)).catch(()=>{});};
+$('keyTol').oninput=e=>$('keyTolV').textContent=e.target.value;
+$('keyFeather').oninput=e=>$('keyFeatherV').textContent=e.target.value;
+$('keyTol').dispatchEvent(new Event('input'));$('keyFeather').dispatchEvent(new Event('input'));
+$('mode-folder').onclick=()=>setMode('folder');
+$('mode-sheet').onclick=()=>setMode('sheet');
+$('gen').onclick=generate;
+$('saveFolder').onclick=saveFolder;
+$('saveZip').onclick=saveZip;
+$('dl').onclick=()=>{if(!stripCanvas)return;stripCanvas.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=($('name').value.trim()||'weapon')+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);},'image/png');};
+$('test').onclick=startTest;
+
+loadVideo($('vurl').value.trim()).catch(()=>{});
+</script>
+</body>
+</html>

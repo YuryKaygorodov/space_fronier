@@ -1,0 +1,56 @@
+{
+  "_comment": "ЭТАЛОННЫЙ ШАБЛОН JSON-КОРПУСА КОРАБЛЯ. Этот файл НЕ является корпусом (имя начинается с '_' и пропускается загрузчиком). Скопируй поля в новый <имя>.json и заполни. Конвенция — НОСОМ ВВЕРХ: нос на y→0 (верх), корма на y→1 (низ). Ось Y (bbox.h) = длина, ось X (bbox.w) = ширина.",
+
+  "id": "hull-template",
+  "_id_comment": "Уникальный ID корпуса (латиница, дефисы). Лучше совпадает с именем файла: <id>.json. По нему объявляют стартовый фит и сохраняют сборку.",
+
+  "name": "Название корпуса",
+  "_name_comment": "Отображаемое название (можно по-русски)",
+
+  "role": "multirole",
+  "_role_comment": "Назначение: multirole | hauler | fighter | miner | explorer (информационно, влияет на генерацию NPC позже)",
+
+  "techTier": 2,
+  "_techTier_comment": "Технологический уровень корпуса (1..5). Модули с tier <= techTier ставятся без штрафа; tier == techTier+1 — с массовым штрафом; tier > techTier+1 — не входят (запрет в canFit).",
+
+  "sprite": "ships/example.png",
+  "_sprite_comment": "ОПЦИОНАЛЬНО. Если не указать — автоподхват: ships/<имя-json-файла>.png (пара <name>.json ↔ public/ships/<name>.png). PNG рисуется НОСОМ ВВЕРХ, пропорции = bbox.w:bbox.h (по умолчанию 1px=1м).",
+
+  "bbox": { "w": 18, "h": 30 },
+  "_bbox_comment": "Габариты корпуса в метрах. w = ось X = ШИРИНА (beam); h = ось Y = НОС↔КОРМА (длина, нос на y→0). Пропорции w:h = размеру PNG в пикселях (Wpx:Hpx). Для вытянутого носом корабля h > w (портрет). pos/outline нормализованы [0..1] по этому прямоугольнику.",
+
+  "outline": [[0.50, 0.05], [0.08, 0.50], [0.50, 0.95], [0.92, 0.50]],
+  "_outline_comment": "ОПЦИОНАЛЬНО. Контур (силуэт) корпуса — замкнутый многоугольник, массив нормализованных точек [x,y] в [0..1] по bbox (нос вверху, y→0). Рисуется визуально в дизайнере (designer.html → режим «Контур»: клики добавляют вершины, замыкание по 1-й точке). Если поле отсутствует — корпус рисуется только PNG-спрайтом.",
+
+  "slots": [
+    { "id": "W1", "type": "weapon", "size": "small", "variant": "fixed", "pos": [0.50, 0.08], "_comment": "Оружейное гнездо у НОСА (y→0, верх). size: small|medium|large. variant: fixed|turret|missile|universal. pos — норма [0..1] по bbox." },
+    { "id": "T1", "type": "external", "cat": "thruster", "facing": "aft", "pos": [0.50, 0.96], "_comment": "external со строгой категорией cat и направлением facing: aft (корма/маршёвый, y→1), fore (нос/тормоз), port (левый борт, x→0), starboard (правый борт, x→1), omni." },
+    { "id": "E1", "type": "external", "pos": [0.92, 0.45], "_comment": "external БЕЗ cat — сюда входят fueltank, sensor, radiator и другие внешние модули." },
+    { "id": "R1", "type": "external", "cat": "radiator", "facing": "starboard", "pos": [0.03, 0.50] },
+    { "id": "I1", "type": "internal", "pos": [0.47, 0.50], "_comment": "internal — внутренний отсек (reactor, capacitor, cpu, armor, crew, cargo и т.п.)." },
+    { "id": "I2", "type": "internal", "pos": [0.50, 0.36] },
+    { "id": "C1", "type": "internal", "cat": "cargo", "pos": [0.50, 0.64], "_comment": "internal со строгой категорией cat=cargo." },
+    { "id": "S1", "type": "software", "pos": [0.50, 0.26], "_comment": "software — программный слот (пока каталог софт-модулей не заполнен)." }
+  ],
+  "_slots_comment": "Массив слотов. Обязательные поля: id (уникален), type (weapon|external|internal|software), pos ([x,y] нормализованы, нос y→0). Необязательные ограничители: cat (категория каталога), facing (для thruster/radiator/weapon), size+variant (для weapon). Точка pos = центр маркера слота на спрайте.",
+
+  "base": {
+    "mass": 40,
+    "hullHP": 100,
+    "structureBudget": 30,
+    "cargoBase": 5,
+    "fuelBase": 20,
+    "sigBase": 25,
+    "crewMin": 1,
+    "shieldBase": 100,
+    "_comment": "mass — сухая масса корпуса (т). hullHP — базовый запас корпуса (HP). structureBudget — сколько ``size`` брони/обшивки можно навесить (сумма req.structure). cargoBase/fuelBase — базовый трюм/топливо до модулей. sigBase — базовая заметность (м). crewMin — минимальный экипаж для управления. shieldBase — базовый максимум щита (HP), модули-генераторы добавляют к нему."
+  },
+  "_base_comment": "Базовые характеристики корпуса до модулей.",
+
+  "cost": 25000,
+  "_cost_comment": "Цена пустого корпуса (кредиты).",
+
+  "desc": "Описание корпуса.",
+  "_desc_comment": "1-2 предложения. Отображается в верфи."
+
+}

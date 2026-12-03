@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FRONTIER-2D // Дизайнер корпусов</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/fontsource/css/jetbrains-mono@latest/cyrillic-400-normal.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/fontsource/css/jetbrains-mono@latest/cyrillic-700-normal.css">
+  <style>
+    :root{--acc:#7fd4ff;--acc2:#3fa9e0;--warn:#ffb454;--bad:#ff5f5f;--ok:#7fe08a;--line:#1c4b73;--bgp:rgba(3,11,22,.9);}
+    *{margin:0;padding:0;box-sizing:border-box}
+    html,body{width:100%;height:100%;overflow:hidden;background:#000;color:#bfe8ff;font-family:'JetBrains Mono',Consolas,monospace;font-size:12px}
+    #designer{display:flex;height:100vh}
+    #d-side{width:250px;flex-shrink:0;border-right:1px solid var(--line);background:rgba(2,12,24,.95);padding:8px;overflow:auto}
+    #d-view{flex:1;display:flex;flex-direction:column;min-width:0}
+    #d-canvas{flex:1;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+    #d-sprite{flex-shrink:0;margin:auto;transform-origin:center}
+    #d-json-wrap{border-top:1px solid var(--line);background:rgba(0,0,0,.4);display:flex;flex-direction:column;height:240px}
+    #d-json-head{display:flex;align-items:center;justify-content:space-between;padding:4px 8px;border-bottom:1px solid var(--line);color:var(--acc);font-weight:700}
+    #d-json{flex:1;padding:8px;overflow:auto;white-space:pre;font-family:inherit;line-height:1.5}
+    h1{color:var(--acc);font-size:13px;letter-spacing:1px;margin-bottom:4px}
+    .hint{opacity:.6}
+    .d-sec{color:var(--acc);font-size:10px;letter-spacing:1px;margin:8px 0 3px;opacity:.8}
+    button{background:rgba(13,51,80,.4);border:1px solid var(--line);color:#bfe8ff;font-family:inherit;font-size:11px;padding:5px 8px;cursor:pointer;margin:2px 0;width:100%;text-align:left}
+    button.on{border-color:var(--acc);color:var(--acc)}
+    button:hover:not(:disabled){background:rgba(13,51,80,.7)}
+    button:disabled{opacity:.4;cursor:default}
+    .d-tools{display:flex;gap:4px}
+    .d-tools button{width:auto;flex:1;text-align:center}
+    .d-sel{background:rgba(13,51,80,.3);border:1px solid var(--line);padding:5px 7px;min-height:30px;line-height:1.6}
+    .d-sel select{background:rgba(2,12,24,.9);border:1px solid var(--line);color:#bfe8ff;font-family:inherit;font-size:11px;padding:2px 4px;width:100%;margin-top:2px}
+    .d-sel .d-row{display:flex;gap:6px;align-items:center;margin-top:3px}
+    .d-sel .d-row label{flex:0 0 58px;opacity:.7}
+    .d-hidden{display:none}
+    .d-slot{position:absolute;transform:translate(-50%,-50%);width:14px;height:14px;border-radius:50%;border:2px solid;background:rgba(0,0,0,.55);cursor:grab;touch-action:none;z-index:3}
+    .d-slot:active{cursor:grabbing}
+    .d-slot.weapon{border-color:#ffb454}
+    .d-slot.external{border-color:#7fd4ff}
+    .d-slot.internal{border-color:#7fe08a}
+    .d-slot.software{border-color:#c79bff}
+    .d-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+    .d-vertex{position:absolute;transform:translate(-50%,-50%);width:12px;height:12px;border-radius:50%;background:#7fd4ff;border:2px solid #04101f;cursor:grab;touch-action:none;z-index:5}
+    .d-vertex:active{cursor:grabbing}
+    .d-mount{position:absolute;transform:translate(-50%,-50%);width:16px;height:16px;border-radius:50%;border:2px solid #7fd4ff;background:rgba(127,212,255,.25);cursor:grab;touch-action:none;z-index:4;box-sizing:border-box}
+    .d-mount:active{cursor:grabbing}
+    .d-mount.sel{box-shadow:0 0 0 2px var(--bgp),0 0 0 4px #fff}
+    .d-muzzle{position:absolute;transform:translate(-50%,-50%);width:12px;height:12px;border-radius:50%;border:2px solid #ffb454;background:rgba(255,180,84,.25);cursor:grab;touch-action:none;z-index:4;box-sizing:border-box}
+    .d-muzzle:active{cursor:grabbing}
+    .d-muzzle.sel{box-shadow:0 0 0 2px var(--bgp),0 0 0 4px #fff}
+    .d-wframe{position:absolute;border:1px dashed rgba(127,212,255,.35);pointer-events:none;z-index:1}
+    input.d-in{background:rgba(2,12,24,.9);border:1px solid var(--line);color:#bfe8ff;font-family:inherit;font-size:11px;padding:2px 4px;width:100%}
+  </style>
+</head>
+<body>
+  <div id="designer">
+    <div id="d-side">
+      <h1 id="d-title">ДИЗАЙНЕР КОРПУСОВ</h1>
+      <div class="hint">«Слоты» — drag pos. «Контур» — рисуйте силуэт линиями до замыкания. Колесо мыши — зум. Копировать JSON → вставить в src/data/ships/ или src/data/weapons/.</div>
+      <div class="d-sec">ОБЪЕКТ</div>
+      <div class="d-tools">
+        <button id="d-obj-hull" class="on">Корпуса</button>
+        <button id="d-obj-weapon">Оружие</button>
+      </div>
+      <div id="d-hull-pane">
+      <div class="d-sec">РЕЖИМ</div>
+      <div class="d-tools">
+        <button id="d-mode-slots" class="on">Слоты</button>
+        <button id="d-mode-contour">Контур</button>
+      </div>
+      <div class="d-sec">ИНСТРУМЕНТЫ</div>
+      <div class="d-tools">
+        <button id="d-snap"></button>
+        <button id="d-grid"></button>
+        <button id="d-reset">Сброс</button>
+      </div>
+      <div class="d-sec">ЗУМ</div>
+      <div class="d-tools">
+        <button id="d-zoomreset"></button>
+      </div>
+      <div id="d-slots-tools">
+        <div class="d-sec" style="margin-top:8px">СЛОТЫ</div>
+        <div class="d-tools">
+          <button id="d-add-weapon" title="Shift+клик по спрайту — поставить в точку">+ Оружие</button>
+          <button id="d-add-external" title="Shift+клик по спрайту — поставить в точку">+ Внеш</button>
+          <button id="d-add-internal" title="Shift+клик по спрайту — поставить в точку">+ Внутр</button>
+          <button id="d-add-software" title="Shift+клик по спрайту — поставить в точку">+ Софт</button>
+        </div>
+        <div class="d-tools">
+          <button id="d-remove-slot" style="color:var(--bad)">− Удалить слот</button>
+        </div>
+      </div>
+      <div id="d-contour-tools" class="d-hidden">
+        <div class="d-sec" style="margin-top:8px">КОНТУР</div>
+        <div class="d-tools">
+          <button id="d-close">Замкнуть</button>
+          <button id="d-undo">↶ Точка</button>
+          <button id="d-x2">×2</button>
+          <button id="d-clear">Очистить</button>
+        </div>
+      </div>
+      <div class="d-sec">ПАНЕЛЬ</div>
+      <div id="d-selected" class="d-sel"></div>
+      <div class="d-sec">КОРПУСА</div>
+      <div id="d-hulls"></div>
+      </div><!-- /d-hull-pane -->
+      <div id="d-weapon-pane" class="d-hidden">
+        <div class="d-sec">ОРУЖИЕ</div>
+        <div id="d-weapons"></div>
+        <div class="d-tools" style="margin-top:4px">
+          <button id="d-w-new">+ Создать новое</button>
+        </div>
+        <div class="d-sec" style="margin-top:8px">ПАРАМЕТРЫ</div>
+        <div id="d-wpanel" class="d-sel"></div>
+        <div class="d-sec" style="margin-top:8px">ТОЧКИ</div>
+        <div class="hint">Синий — mountPoint (тащи). Оранжевые — дула (тащи / Shift+клик — добавить). Выделенный — белое кольцо.</div>
+        <div class="d-tools">
+          <button id="d-w-addmuzzle">+ Дуло</button>
+          <button id="d-w-delmuzzle" style="color:var(--bad)">− Дуло</button>
+        </div>
+        <div class="d-tools">
+          <button id="d-w-test">▶ Тест</button>
+          <select id="d-w-speed" style="flex:0 0 auto"><option value="0.5">0.5×</option><option value="1">1×</option><option value="2">2×</option></select>
+          <button id="d-w-zoomreset"></button>
+        </div>
+      </div>
+      <div id="d-info" class="hint" style="margin-top:8px"></div>
+    </div>
+    <div id="d-view">
+      <div id="d-canvas"></div>
+      <div id="d-json-wrap">
+        <div id="d-json-head"><span id="d-json-title">JSON КОРПУСА</span><button id="d-copy" style="width:auto">Копировать</button></div>
+        <div id="d-json"></div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="/src/designer/main.js"></script>
+</body>
+</html>

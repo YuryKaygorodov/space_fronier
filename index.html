@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FRONTIER-2D // Симулятор звёздной системы</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/fontsource/css/jetbrains-mono@latest/cyrillic-400-normal.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/fontsource/css/jetbrains-mono@latest/cyrillic-700-normal.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+  <div id="topbar">
+    <div class="tbox">
+      <div id="sysname">—</div>
+      <div id="sysmeta">—</div>
+      <div id="wanted"></div>
+    </div>
+    <div class="tbox" id="timebox">
+      <div>ВРЕМЯ <span id="tscale">×1</span> <span class="hint">[ , ] [ . ]</span></div>
+      <div id="datestr">—</div>
+      <div id="fps" class="hint"></div>
+    </div>
+  </div>
+  <div id="toasts"></div>
+  <div id="tooltip" class="hidden"></div>
+  <div id="ctxmenu" class="hidden"></div>
+  <div id="windows"></div>
+  <div id="help" class="hidden"></div>
+  <div id="bottom-panel">
+    <button id="bp-collapse">▾</button>
+    <div class="bp-sec">
+      <div class="bp-title">СОСТОЯНИЕ КОРАБЛЯ</div>
+      <div class="stat"><span class="lbl">КОРПУС</span><div class="bar"><i id="hullBar"></i></div><span class="val" id="hullTxt">100%</span></div>
+      <div class="stat"><span class="lbl">ЩИТ</span><div class="bar"><i id="shieldBar" class="sh"></i></div><span class="val" id="shieldTxt">100%</span></div>
+      <div class="stat"><span class="lbl">ТОПЛИВО</span><div class="bar"><i id="fuelBar" class="fu"></i></div><span class="val" id="fuelTxt">100%</span></div>
+      <div class="stat"><span class="lbl">СКОРОСТЬ</span><span class="val" id="speedTxt" style="width:auto">0 м/с</span><span class="sp"></span><span class="lbl" style="width:auto">ТЯГА</span><span class="val" id="thrTxt" style="width:44px">0%</span></div>
+      <div class="stat"><span class="lbl">ТРЮМ</span><span class="val" id="cargoTxt" style="width:auto">0/20 т</span><span class="sp"></span><span class="lbl" style="width:auto">КРЕДИТЫ</span><span class="val" id="credTxt" style="width:auto;color:var(--warn)">0</span></div>
+      <div id="mini-status"><span>КОРП <b id="mHull">100%</b></span><span>ЩИТ <b id="mShield">100%</b></span><span>ТОПЛ <b id="mFuel">100%</b></span><span><b id="mCred">0</b> кр</span><span id="mTime">×1</span></div>
+    </div>
+    <div class="bp-sec">
+      <div class="bp-title">СИСТЕМЫ КОРАБЛЯ <span class="hint">[1-7]</span></div>
+      <div id="tabs">
+        <button data-tab="ship">1 КОРАБЛЬ</button>
+        <button data-tab="nav">2 НАВИГАЦИЯ</button>
+        <button data-tab="weapons">3 ОРУЖИЕ</button>
+        <button data-tab="cargo">4 ТРЮМ</button>
+        <button data-tab="trade">5 ТОРГОВЛЯ</button>
+        <button data-tab="comms">6 СВЯЗЬ</button>
+        <button data-tab="system">7 СИСТЕМА</button>
+      </div>
+      <div id="apline"></div>
+      <div id="dockline"></div>
+    </div>
+    <div class="bp-sec">
+      <div class="bp-title">ЦЕЛЬ / КОНТЕКСТ</div>
+      <div id="tname">— не выбрана —</div>
+      <div id="tinfo"></div>
+      <div id="tactions">
+        <button id="bFly">ЛЕТЕТЬ</button>
+        <button id="bOrbit">ОРБИТА</button>
+        <button id="bDock">СТЫКОВКА [Y]</button>
+        <button id="bUndock" class="hidden">ОТСТЫКОВКА</button>
+        <button id="bAttack" class="danger">АТАКА</button>
+        <button id="bHail">ВЫЗОВ [H]</button>
+        <button id="bScan">СКАН</button>
+        <button id="bInfo">ИНФО</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

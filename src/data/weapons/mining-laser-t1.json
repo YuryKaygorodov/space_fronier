@@ -1,0 +1,20 @@
+{
+  "id": "mining-laser-t1",
+  "name": "Горный лазер T1",
+  "cat": "mininglaser",
+  "techTier": 1,
+  "slotType": "weapon",
+  "slotSize": "small",
+  "variant": "fixed",
+  "size": 2,
+  "mass": 3,
+  "cost": 2500,
+  "effects": { "dmg": 0, "miningRate": 25 },
+  "req": { "power": 2, "cpu": 1, "crew": 0, "structure": 0 },
+  "sprite": "weapons/mining-laser-t1.png",
+  "bbox": { "w": 4, "h": 6 },
+  "mountPoint": [0.5, 0.8],
+  "muzzlePoints": [[0.5, 0.1]],
+  "frameCount": 1,
+  "desc": "Разрушает астероиды. Непрерывный луч."
+}

@@ -1,0 +1,45 @@
+{
+  "id": "lazer_canon",
+  "name": "lazer_canon",
+  "cat": "laser",
+  "techTier": 1,
+  "slotType": "weapon",
+  "slotSize": "medium",
+  "variant": "fixed",
+  "size": 3,
+  "mass": 4,
+  "cost": 1,
+  "effects": {
+    "dmg": 120
+  },
+  "req": {
+    "power": 3,
+    "cpu": 3,
+    "crew": 0,
+    "structure": 0
+  },
+  "bbox": {
+    "w": 45,
+    "h": 80
+  },
+  "mountPoint": [
+    0.5,
+    0.82
+  ],
+  "muzzlePoints": [
+    [
+      0.5,
+      0.08
+    ]
+  ],
+  "frameCount": 240,
+  "fps": 30,
+  "effectStartFrame": 33,
+  "effectEndFrame": 108,
+  "beam": true,
+  "range": 1200,
+  "beamColor": "#ff8a18",
+  "beamCore": "#ffffff",
+  "desc": "",
+  "framesDir": "weapons/lazer_canon"
+}

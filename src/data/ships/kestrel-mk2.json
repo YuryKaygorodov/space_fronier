@@ -1,0 +1,25 @@
+{
+  "id": "kestrel-mk2",
+  "name": "Кестрель MK-II",
+  "role": "multirole",
+  "techTier": 2,
+  "bbox": { "w": 18, "h": 30 },
+  "slots": [
+    { "id": "W1", "type": "weapon", "size": "small", "variant": "fixed", "pos": [0.50, 0.08] },
+    { "id": "W2", "type": "weapon", "size": "small", "variant": "missile", "pos": [0.28, 0.15] },
+    { "id": "T1", "type": "external", "cat": "thruster", "facing": "aft", "pos": [0.40, 0.96] },
+    { "id": "T2", "type": "external", "cat": "thruster", "facing": "aft", "pos": [0.60, 0.96] },
+    { "id": "E1", "type": "external", "pos": [0.92, 0.45] },
+    { "id": "R1", "type": "external", "cat": "radiator", "facing": "starboard", "pos": [0.03, 0.50] },
+    { "id": "I1", "type": "internal", "pos": [0.47, 0.50] },
+    { "id": "I2", "type": "internal", "pos": [0.50, 0.36] },
+    { "id": "C1", "type": "internal", "cat": "cargo", "pos": [0.50, 0.64] },
+    { "id": "S1", "type": "software", "pos": [0.50, 0.26] }
+  ],
+  "base": {
+    "mass": 40, "hullHP": 100, "structureBudget": 30,
+    "cargoBase": 5, "fuelBase": 20, "sigBase": 25, "crewMin": 1, "shieldBase": 100
+  },
+  "cost": 25000,
+  "desc": "Многоцелевой лёгкий корабль. Базовая платформа для отладки фитов."
+}
